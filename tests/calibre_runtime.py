@@ -2491,6 +2491,23 @@ class InstalledPluginTests(unittest.TestCase):
             enriched["series"], [{"name": "Wicked Darlings", "position": 1.0}]
         )
 
+    def test_matching_author_initial_keeps_catalog_punctuation(self):
+        """A weaker spelling from a ranked source must not erase an initial dot."""
+        winner = {
+            "title": "A Court of Sugar and Spice",
+            "authors": ["Rebecca F Kenney"],
+            "isbn": "9798362685058",
+        }
+        donor = dict(winner, authors=["Rebecca F. Kenney"])
+        self.assertTrue(self.plugin._merge_metadata(winner, donor))
+        self.assertEqual(winner["authors"], ["Rebecca F. Kenney"])
+        self.assertTrue(
+            self.plugin._merge_metadata(
+                winner, dict(donor, authors=["Rebecca F Kenney"])
+            )
+        )
+        self.assertEqual(winner["authors"], ["Rebecca F. Kenney"])
+
     def test_source_shape_order_preserves_complete_final_metadata(self):
         """Keep split titles, blank series placeholders and donors order independent."""
         title = "Wicked Darlings 1: A Court of Sugar and Spice"
@@ -2548,6 +2565,7 @@ class InstalledPluginTests(unittest.TestCase):
                 final = self.plugin._dedupe(recovered)
                 self.assertEqual(len(final), 1)
                 book = self.plugin._to_metadata(final[0], 0)
+                self.assertEqual(book.authors, authors)
                 self.assertEqual(book.series, "Wicked Darlings")
                 self.assertEqual(book.series_index, 1.0)
                 self.assertIn("Fantasy", book.tags)

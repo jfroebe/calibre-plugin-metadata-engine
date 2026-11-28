@@ -393,14 +393,19 @@ def main() -> None:
                 report,
                 "remove",
             )
-            remaining = command(
-                [tools["calibre-customize"], "-l"],
+            command(
+                [
+                    tools["calibre-debug"],
+                    "-c",
+                    "from calibre.customize.ui import metadata_plugins; "
+                    "assert all(p.name != 'Metadata Engine' "
+                    "for p in metadata_plugins(('identify', 'cover'))), "
+                    "'Plugin registration remains after removal'",
+                ],
                 env,
                 report,
                 "registration-after-remove",
             )
-            if "Metadata Engine" in remaining:
-                raise AssertionError("Plugin registration remains after removal")
             command(
                 [tools["calibre-customize"], "-a", str(archive)],
                 env,

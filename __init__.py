@@ -4666,6 +4666,10 @@ class MetadataEngineSource(Source):
                     people.append(cls._canonical_author_name(person))
                 elif len(cls._author_words(person)) > len(
                     cls._author_words(people[matching])
+                ) or (
+                    cls._author_words(person) == cls._author_words(people[matching])
+                    and len(re.findall(r"\b[A-Za-z]\.", person))
+                    > len(re.findall(r"\b[A-Za-z]\.", people[matching]))
                 ):
                     people[matching] = cls._canonical_author_name(person)
             if people:
