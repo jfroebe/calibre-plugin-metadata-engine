@@ -3418,6 +3418,53 @@ class InstalledPluginTests(unittest.TestCase):
             "Narrator(s)", self.plugin._to_metadata(paperback, 0).comments or ""
         )
 
+    def test_identifier_followup_dedupes_same_kindle_edition(self):
+        """A followed Goodreads ISBN must not duplicate an earlier ASIN row."""
+        title = "Pumpkin Spice & Poltergeist: A cozy sapphic paranormal rom-com"
+        authors = ["Ali K. Mulford", "K. Elle Morrison"]
+        isbn, asin = "9781923184145", "B0D6R3GNS8"
+        rich = {
+            "source": "goodreads",
+            "source_id": "214500539",
+            "title": "Pumpkin Spice & Poltergeist",
+            "authors": authors,
+            "isbn": isbn,
+            "asin": asin,
+            "series": [{"name": "Maple Hollow", "position": 1}],
+            "description": "Jordyn meets a ghost in Maple Hollow.",
+            "genres": ["Romance", "Paranormal", "Witches"],
+        }
+        sparse = {
+            "source": "asintojson",
+            "source_id": "amazon.com:B0D6R3GNS8",
+            "title": title,
+            "authors": authors,
+            "asin": asin,
+            "series": [{"name": "Maple Hollow", "position": 1}],
+        }
+        self.plugin.prefs["plugin_ids"] = "goodreads"
+        with (
+            patch.object(
+                self.plugin,
+                "_initial_provider_batch",
+                return_value={("goodreads", None): ([deepcopy(rich)], None)},
+            ),
+            patch.object(
+                self.plugin,
+                "_expand_identifiers",
+                return_value=[deepcopy(rich), deepcopy(sparse)],
+            ),
+            patch.object(self.plugin, "_search", return_value=[]),
+        ):
+            results = self.identify(
+                title=title + " (Maple Hollow Book 1)",
+                authors=authors,
+                identifiers={"isbn": isbn, "mobi-asin": asin},
+            )
+        self.assertEqual(len(results), 1, results)
+        self.assertEqual(results[0].get_identifiers()["isbn"], isbn)
+        self.assertEqual(results[0].get_identifiers()["asin"], asin)
+
     def test_description_fill_does_not_cross_edition_or_overwrite_existing(self):
         """Fill only identical keys and leave caller-owned provider rows intact."""
         sparse = dict(ROWS[0], description=" ", confidence=1.0)

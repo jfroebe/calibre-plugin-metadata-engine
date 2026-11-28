@@ -361,6 +361,9 @@ class MetadataEngineSource(Source):
                 timeout,
                 goodreads_editions,
             )
+            # Identifier follow-ups can add a richer record for an edition
+            # already returned under a marketing subtitle by another source.
+            rows = self._dedupe(rows)
             series, position = self._series_identity({"title": title})
             if series and position is not None:
                 series_target = {"series": [{"name": series, "index": position}]}
