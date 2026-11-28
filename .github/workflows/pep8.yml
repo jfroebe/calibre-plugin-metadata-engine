@@ -27,13 +27,30 @@ jobs:
           test "$(hostname -s)" = chatgpt-dev
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-        env:
-          http_proxy: ""
-          https_proxy: ""
-          all_proxy: ""
         with:
           persist-credentials: false
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
       - name: Isolate Python tools on the Meta worker
         run: |
           python3 -m venv "$RUNNER_TEMP/calibre-tools-$GITHUB_RUN_ID-$GITHUB_JOB-$GITHUB_RUN_ATTEMPT"
