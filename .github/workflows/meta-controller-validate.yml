@@ -44,9 +44,6 @@ jobs:
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
         env:
-          HTTP_PROXY: ""
-          HTTPS_PROXY: ""
-          ALL_PROXY: ""
           http_proxy: ""
           https_proxy: ""
           all_proxy: ""
@@ -114,9 +111,6 @@ jobs:
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
         env:
-          HTTP_PROXY: ""
-          HTTPS_PROXY: ""
-          ALL_PROXY: ""
           http_proxy: ""
           https_proxy: ""
           all_proxy: ""
@@ -124,9 +118,6 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         env:
-          HTTP_PROXY: ""
-          HTTPS_PROXY: ""
-          ALL_PROXY: ""
           http_proxy: ""
           https_proxy: ""
           all_proxy: ""
@@ -188,9 +179,6 @@ jobs:
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
         env:
-          HTTP_PROXY: ""
-          HTTPS_PROXY: ""
-          ALL_PROXY: ""
           http_proxy: ""
           https_proxy: ""
           all_proxy: ""
@@ -215,9 +203,6 @@ jobs:
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
         env:
-          HTTP_PROXY: ""
-          HTTPS_PROXY: ""
-          ALL_PROXY: ""
           http_proxy: ""
           https_proxy: ""
           all_proxy: ""
