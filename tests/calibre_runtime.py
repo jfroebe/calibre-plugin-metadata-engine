@@ -818,6 +818,64 @@ class InstalledPluginTests(unittest.TestCase):
                     [asin],
                 )
 
+    def test_decorated_kindle_fallback_with_unverified_initial_candidate(self):
+        """An incomplete catalog row must not suppress exact ASIN verification."""
+        title = "Branding Belle: A Reverse Harem Contemporary Standalone"
+        authors = ["Crystal North", "Kira Roman"]
+        asin = "B096HHSWWR"
+        self.plugin.prefs["plugin_ids"] = "goodreads"
+        partial = {
+            "source": "goodreads",
+            "title": title,
+            "authors": authors,
+            "description": "An unverified catalog result.",
+            "genres": ["Romance"],
+        }
+        state = {
+            "Book:1": {
+                "__typename": "Book",
+                "legacyId": 58325014,
+                "titleComplete": "Branding Belle",
+                "primaryContributorEdge": {"node": {"__ref": "Author:1"}},
+                "secondaryContributorEdges": [
+                    {"role": "Author", "node": {"__ref": "Author:2"}}
+                ],
+                "details": {"asin": asin},
+                "description": "Belle travels to Miami for her dream tattoo.",
+                "bookGenres": [{"genre": {"name": "Contemporary Romance"}}],
+            },
+            "Author:1": {"name": authors[0]},
+            "Author:2": {"name": authors[1]},
+        }
+        data = json.dumps({"props": {"pageProps": {"apolloState": state}}})
+        initial = {
+            ("google_books", None): ([], None),
+            ("goodreads", None): ([partial], None),
+        }
+        with (
+            patch.object(self.plugin, "_initial_provider_batch", return_value=initial),
+            patch.object(self.plugin, "_search", return_value=[]),
+            patch.object(
+                self.plugin,
+                "_http_bytes",
+                side_effect=[
+                    b"[]",
+                    b'[{"bookId": "58325014", "title": "Branding Belle"}]',
+                    f'<script id="__NEXT_DATA__">{data}</script>'.encode(),
+                ],
+            ) as fetch,
+        ):
+            results = self.identify(
+                title=title, authors=authors, identifiers={"mobi-asin": asin}
+            )
+        matching = [
+            result for result in results if result.get_identifiers().get("asin") == asin
+        ]
+        self.assertEqual(len(matching), 1, results)
+        self.assertEqual(matching[0].authors, authors)
+        self.assertIn("Contemporary Romance", matching[0].tags)
+        self.assertEqual(fetch.call_count, 3)
+
     def test_decorated_kindle_match_uses_structured_series_over_title_label(self):
         """Use the exact Kindle edition and prefer its structured series."""
         title = "Plug and Drain: An addictive Teacher-Student Steamy Dark Paranormal Romance"

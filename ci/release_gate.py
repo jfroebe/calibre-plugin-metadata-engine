@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {"package", "native-runtime", "engine-proxy", "linux-runtime"}
 
 
-def verify(manifest: dict, evidence: dict, digest: str) -> None:
+def verify(manifest: dict, evidence: dict, digest: str, feedback_digest: str) -> None:
     """Reject stale artifacts, changed components and incomplete integration runs."""
     if (
         manifest.get("qualification_status") != "qualified"
@@ -30,6 +30,11 @@ def verify(manifest: dict, evidence: dict, digest: str) -> None:
         raise ValueError("Immutable integration workflow/source evidence required")
     if not re.fullmatch("[0-9a-f]{64}", digest) or evidence.get("zip_sha256") != digest:
         raise ValueError("Distribution differs from the exact qualified ZIP")
+    if (
+        not re.fullmatch("[0-9a-f]{64}", feedback_digest)
+        or evidence.get("feedback_zip_sha256") != feedback_digest
+    ):
+        raise ValueError("Feedback companion differs from the exact qualified ZIP")
     for field in ("components", "snapshot_evidence", "calibre", "desktop_validation"):
         if evidence.get(field) != manifest.get(field):
             raise ValueError(f"Integration evidence differs from manifest: {field}")
@@ -51,6 +56,17 @@ def main() -> None:
 
     archive = ROOT / "Calibre-Metadata-Engine.zip"
     verify_archive(archive)
+    import zipfile
+
+    from package_feedback import FILES as FEEDBACK_FILES
+
+    feedback_archive = ROOT / "Calibre-Metadata-Feedback.zip"
+    with zipfile.ZipFile(feedback_archive) as package:
+        if sorted(package.namelist()) != sorted(FEEDBACK_FILES):
+            raise ValueError("Feedback companion archive members differ")
+        for name in FEEDBACK_FILES:
+            if package.read(name) != (ROOT / "feedback_gui" / name).read_bytes():
+                raise ValueError("Feedback companion differs from checkout")
     path = ROOT / "ci/release-evidence.json"
     if not path.is_file():
         raise SystemExit(
@@ -58,7 +74,12 @@ def main() -> None:
         )
     evidence = json.loads(path.read_text())
     manifest = json.loads((ROOT / "ci/compatibility.json").read_text())
-    verify(manifest, evidence, hashlib.sha256(archive.read_bytes()).hexdigest())
+    verify(
+        manifest,
+        evidence,
+        hashlib.sha256(archive.read_bytes()).hexdigest(),
+        hashlib.sha256(feedback_archive.read_bytes()).hexdigest(),
+    )
     print(f"Exact tested ZIP qualified by Docker run {evidence['run_id']}")
 
 

@@ -441,13 +441,16 @@ class MetadataEngineSource(Source):
                 re.fullmatch(r"B[A-Z0-9]{9}", asin)
                 and self._restore_title_article(self._text(title) or "") != title
             )
+            decorated_kindle = re.fullmatch(
+                r"B[A-Z0-9]{9}", asin
+            ) and ":" in self._text(title)
             if (
                 "goodreads" in provider_ids
                 and (not identifiers or re.fullmatch(r"B[A-Z0-9]{9}", asin))
                 and (
                     not rows
                     or (
-                        sorted_kindle
+                        (sorted_kindle or decorated_kindle)
                         and not any(self._cover_asin(row) == asin for row in rows)
                     )
                 )

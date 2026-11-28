@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "qualification_status": "qualified",
-  "snapshot_origin": "jfroebe/metadata-engine-docker@c4f3453f72091c10af0f9168525c9e8af0b05e30:release/components.json",
+  "qualification_status": "candidate-unqualified",
+  "snapshot_origin": "jfroebe/metadata-engine-docker@9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6:release/components.json",
   "components": {
     "engine": {
       "repository": "jfroebe/metadata-engine",
-      "sha": "6d8d759428cf8049f5b8f4c4894022b897fd3229"
+      "sha": "646a2f842739f2e262a7b755d91f4d961feaae2a"
     },
     "plugins": {
       "repository": "jfroebe/metadata-engine-plugins",
-      "sha": "81b3f71febc79491c1cb0b59487bb551b255c14d"
+      "sha": "638da4575ad811fcfa4ff27d271c574b8c6cc8ac"
     },
     "adapters": {
       "repository": "jfroebe/metadata-engine-adapters",
-      "sha": "9f7732138c72723f10a5a5aafaaa3d1a4e6282d1"
+      "sha": "fe6d2fd3a7e10369f2af9ef0eec2ca3bec764a4f"
     },
     "docker": {
       "repository": "jfroebe/metadata-engine-docker",
-      "sha": "c4f3453f72091c10af0f9168525c9e8af0b05e30"
+      "sha": "9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6"
     },
     "calibre_previous": {
       "repository": "jfroebe/calibre-plugin-metadata-engine",
@@ -40,8 +40,8 @@
   },
   "snapshot_evidence": {
     "repository": "jfroebe/metadata-engine-docker",
-    "run_id": 39944551219,
-    "head_sha": "c4f3453f72091c10af0f9168525c9e8af0b05e30",
+    "run_id": 46170377285,
+    "head_sha": "9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6",
     "workflow_path": ".github/workflows/validate-snapshot.yml",
     "postgresql": true
   },

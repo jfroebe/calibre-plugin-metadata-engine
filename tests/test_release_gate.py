@@ -30,6 +30,7 @@ class ReleaseGateTests(unittest.TestCase):
             "source_sha": "a" * 40,
             "workflow_sha": "b" * 40,
             "zip_sha256": "c" * 64,
+            "feedback_zip_sha256": "f" * 64,
             "jobs": dict.fromkeys(gate.REQUIRED, "success"),
             **{
                 field: deepcopy(self.manifest[field])
@@ -44,12 +45,14 @@ class ReleaseGateTests(unittest.TestCase):
 
     def test_exact_approval_passes(self):
         """A complete matching integration record permits the tested artifact."""
-        gate.verify(self.manifest, self.evidence, "c" * 64)
+        gate.verify(self.manifest, self.evidence, "c" * 64, "f" * 64)
 
     def test_changed_zip_components_or_runtime_are_rejected(self):
         """Neither source changes nor different runtime pins inherit approval."""
         with self.assertRaises(ValueError):
-            gate.verify(self.manifest, self.evidence, "d" * 64)
+            gate.verify(self.manifest, self.evidence, "d" * 64, "f" * 64)
+        with self.assertRaises(ValueError):
+            gate.verify(self.manifest, self.evidence, "c" * 64, "e" * 64)
         for field in (
             "components",
             "snapshot_evidence",
@@ -59,7 +62,7 @@ class ReleaseGateTests(unittest.TestCase):
             wrong = deepcopy(self.evidence)
             wrong[field] = {}
             with self.subTest(field=field), self.assertRaises(ValueError):
-                gate.verify(self.manifest, wrong, "c" * 64)
+                gate.verify(self.manifest, wrong, "c" * 64, "f" * 64)
 
     def test_missing_skipped_cancelled_or_failed_jobs_are_rejected(self):
         """Every required integration result must be present and successful."""
@@ -74,7 +77,7 @@ class ReleaseGateTests(unittest.TestCase):
                     self.subTest(job=job, outcome=outcome),
                     self.assertRaises(ValueError),
                 ):
-                    gate.verify(self.manifest, wrong, "c" * 64)
+                    gate.verify(self.manifest, wrong, "c" * 64, "f" * 64)
 
     def test_unqualified_or_unrelated_evidence_is_rejected(self):
         """A status flag alone or another repository's run cannot grant approval."""
@@ -87,5 +90,8 @@ class ReleaseGateTests(unittest.TestCase):
         ):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 gate.verify(
-                    self.manifest, dict(self.evidence, **{key: value}), "c" * 64
+                    self.manifest,
+                    dict(self.evidence, **{key: value}),
+                    "c" * 64,
+                    "f" * 64,
                 )
