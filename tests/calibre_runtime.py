@@ -839,7 +839,9 @@ class InstalledPluginTests(unittest.TestCase):
             with self.subTest(catalog_asin=catalog_asin, initial_asin=initial_asin):
                 first = deepcopy(partial)
                 if initial_asin:
-                    first.update(source="asintojson", asin=initial_asin)
+                    first.update(
+                        source="asintojson", asin=initial_asin, description=None
+                    )
                 initial = {
                     ("google_books", None): ([], None),
                     ("goodreads", None): ([first], None),
