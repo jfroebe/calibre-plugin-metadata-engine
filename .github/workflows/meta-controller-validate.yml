@@ -43,6 +43,17 @@ jobs:
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
+        env:
+          HTTP_PROXY: ""
+          HTTPS_PROXY: ""
+          ALL_PROXY: ""
+          http_proxy: ""
+          https_proxy: ""
+          all_proxy: ""
+      - name: Verify test steps retain the relay
+        run: |
+          test "$http_proxy" = "http://192.168.0.59:8118"
+          test "$https_proxy" = "$http_proxy"
       - name: Isolate Python tools on the Meta worker
         run: |
           python3 -m venv "$RUNNER_TEMP/calibre-tools-$GITHUB_RUN_ID-$GITHUB_JOB-$GITHUB_RUN_ATTEMPT"
@@ -102,9 +113,23 @@ jobs:
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
+        env:
+          HTTP_PROXY: ""
+          HTTPS_PROXY: ""
+          ALL_PROXY: ""
+          http_proxy: ""
+          https_proxy: ""
+          all_proxy: ""
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
+        env:
+          HTTP_PROXY: ""
+          HTTPS_PROXY: ""
+          ALL_PROXY: ""
+          http_proxy: ""
+          https_proxy: ""
+          all_proxy: ""
         with:
           ref: ${{ needs.package.outputs.previous }}
           path: previous
@@ -162,6 +187,13 @@ jobs:
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
+        env:
+          HTTP_PROXY: ""
+          HTTPS_PROXY: ""
+          ALL_PROXY: ""
+          http_proxy: ""
+          https_proxy: ""
+          all_proxy: ""
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -182,6 +214,13 @@ jobs:
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
       - uses: actions/checkout@v4
+        env:
+          HTTP_PROXY: ""
+          HTTPS_PROXY: ""
+          ALL_PROXY: ""
+          http_proxy: ""
+          https_proxy: ""
+          all_proxy: ""
         with:
           persist-credentials: false
       - name: Require actual validation results
