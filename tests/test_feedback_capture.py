@@ -34,6 +34,44 @@ class FeedbackCaptureTests(unittest.TestCase):
         )
         self.assertEqual(capture.changed_fields(before, before, {"title"}), {})
 
+    def test_edit_after_download_keeps_fields_outside_provider_result(self):
+        """Preserve owner edits and their own prior source, even if not downloaded."""
+        before = {
+            "title": "Amazon title",
+            "publisher": "Earlier publisher",
+            "tags": ["unchanged"],
+        }
+        after = {
+            "title": "Owner title",
+            "publisher": "Owner publisher",
+            "tags": ["automated"],
+        }
+        corrections = capture.correction_details(
+            before,
+            after,
+            after,
+            {"title", "publisher"},
+            {"title": "Amazon title"},
+            "Amazon",
+            "owner_confirmed",
+            lambda field, value: "Goodreads" if field == "publisher" else None,
+        )
+        self.assertEqual(set(corrections), {"title", "publisher"})
+        self.assertEqual(corrections["title"]["before"], "Amazon title")
+        self.assertEqual(corrections["title"]["after"], "Owner title")
+        self.assertEqual(
+            corrections["title"]["provenance"],
+            {
+                "provider": "Amazon",
+                "stage": "download_preview",
+                "method": "owner_confirmed",
+            },
+        )
+        self.assertEqual(
+            corrections["publisher"]["provenance"],
+            {"provider": "Goodreads", "stage": "applied_book"},
+        )
+
     def test_merged_candidate_has_unknown_provenance(self):
         """Avoid inventing a source for Calibre merged candidates."""
         self.assertEqual(

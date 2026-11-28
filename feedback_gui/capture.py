@@ -96,6 +96,31 @@ def same_value(a, b):
     return json.dumps(plain(a), sort_keys=True) == json.dumps(plain(b), sort_keys=True)
 
 
+def correction_details(
+    before, after, visible, touched, candidate_fields, provider, method, prior_provider
+):
+    """Keep every owner-edited field, with prior source only when established."""
+    corrections = {}
+    for field, change in changed_fields(before, after, touched).items():
+        if not same_value(visible.get(field), change["after"]):
+            continue
+        if field in candidate_fields:
+            change["provenance"] = {
+                "provider": provider,
+                "stage": "download_preview",
+                "method": method,
+            }
+        else:
+            previous = prior_provider(field, change["before"])
+            if previous:
+                change["provenance"] = {
+                    "provider": previous,
+                    "stage": "applied_book",
+                }
+        corrections[field] = change
+    return corrections
+
+
 def language_scope(value):
     """Use the same narrow language context in Calibre and the engine."""
     if isinstance(value, (list, tuple)):

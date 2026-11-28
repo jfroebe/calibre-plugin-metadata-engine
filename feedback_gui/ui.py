@@ -22,6 +22,7 @@ from calibre.gui2.actions import InterfaceAction
 from calibre_plugins.metadata_engine_feedback.capture import (
     FIELDS,
     changed_fields,
+    correction_details,
     language_scope,
     normalized_fields,
     plain,
@@ -531,20 +532,18 @@ class FeedbackAction(InterfaceAction):
                         value,
                         provider,
                     )
-                corrections = changed_fields(preview, after, touched)
-                corrections = {
-                    field: {
-                        **value,
-                        "provenance": {
-                            "provider": provider,
-                            "stage": "download_preview",
-                            "method": pending["provenance_method"],
-                        },
-                    }
-                    for field, value in corrections.items()
-                    if field in candidate_fields
-                    and same_value(visible.get(field), value["after"])
-                }
+                corrections = correction_details(
+                    preview,
+                    after,
+                    visible,
+                    touched,
+                    candidate_fields,
+                    provider,
+                    pending["provenance_method"],
+                    lambda field, value: action.outbox.prior_provider(
+                        action.library_id(dialog), dialog.book_id, field, value
+                    ),
+                )
                 if corrections:
                     action.record(
                         dialog,
