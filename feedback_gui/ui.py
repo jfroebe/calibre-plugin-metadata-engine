@@ -512,8 +512,7 @@ class FeedbackAction(InterfaceAction):
                 accepted = {
                     field: after[field]
                     for field in provider_fields
-                    if field in after
-                    and same_value(after[field], preview[field])
+                    if field in after and same_value(after[field], preview[field])
                 }
                 action.record(
                     dialog,
