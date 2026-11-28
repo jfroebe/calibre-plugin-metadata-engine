@@ -101,6 +101,8 @@ ASIN, conflicting contributor, different base title, or conflicting subtitle.
 An initial compatible catalog row without the requested ASIN must not suppress
 the exact ASIN fallback; retain its unverified status until the edition check
 succeeds.
+For `Blood Night`, preserve a matching canonical ISBN and synopsis from Google
+Books. An ASIN-only Goodreads fallback must not displace that edition evidence.
 
 Keep an identifier-free lookup for the original Bedded by the Headmaster.
 Exercise a catalog status prefix on the title, and verify that the original

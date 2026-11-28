@@ -2784,12 +2784,17 @@ class InstalledPluginTests(unittest.TestCase):
         from calibre.ebooks.metadata.sources.identify import merge_identify_results
         from calibre.utils.logging import ThreadSafeLog
 
-        for source_tags, catalog_asin, expected_tags, requests in (
-            (["Fiction"], asin, ["Fiction", "Horror"], 2),
-            (["Fiction"], "B000000001", ["Fiction"], 2),
-            (["Fiction", "Horror"], asin, ["Fiction", "Horror"], 0),
+        for source_tags, catalog_asin, candidate_asin, expected_tags, requests in (
+            (["Fiction"], asin, asin, ["Fiction", "Horror"], 2),
+            (["Fiction"], asin, None, ["Fiction", "Horror"], 2),
+            (["Fiction"], "B000000001", asin, ["Fiction"], 2),
+            (["Fiction", "Horror"], asin, asin, ["Fiction", "Horror"], 0),
         ):
-            with self.subTest(tags=source_tags, catalog_asin=catalog_asin):
+            with self.subTest(
+                tags=source_tags,
+                catalog_asin=catalog_asin,
+                candidate_asin=candidate_asin,
+            ):
                 # The conflicting ASIN case has no independent genre in the subtitle.
                 lookup_title = title if catalog_asin == asin else "Blood Night: A Novel"
                 state["Book:1"]["details"]["asin"] = catalog_asin
@@ -2799,7 +2804,7 @@ class InstalledPluginTests(unittest.TestCase):
                     "source": "google_books",
                     "title": lookup_title,
                     "authors": [author],
-                    "asin": asin,
+                    "asin": candidate_asin,
                     "isbn": "9798991048200",
                     "genres": source_tags,
                     "description": html,

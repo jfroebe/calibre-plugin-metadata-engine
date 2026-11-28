@@ -457,10 +457,15 @@ class MetadataEngineSource(Source):
                             for row in rows
                         )
                         and not any(
-                            self._cover_asin(row) == asin
-                            and (
-                                self._usable_description(row.get("description"))
-                                or self._canonical_isbn(row.get("isbn"))
+                            (
+                                self._cover_asin(row) == asin
+                                and self._usable_description(row.get("description"))
+                            )
+                            or (
+                                self._canonical_isbn(row.get("isbn"))
+                                and self._matches_requested(
+                                    row, title, authors, identifiers
+                                )
                             )
                             for row in rows
                         )
