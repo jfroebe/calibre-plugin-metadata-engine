@@ -15,6 +15,10 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from calibre.constants import config_dir, numeric_version
+from calibre.customize.ui import find_plugin
+from calibre.gui2 import info_dialog
+from calibre.gui2.actions import InterfaceAction
 from calibre_plugins.metadata_engine_feedback.capture import (
     FIELDS,
     changed_fields,
@@ -30,11 +34,6 @@ from calibre_plugins.metadata_engine_feedback.capture import (
     widget_snapshot,
 )
 from qt.core import QEvent, QInputDialog, QObject, Qt
-
-from calibre.constants import config_dir, numeric_version
-from calibre.customize.ui import find_plugin
-from calibre.gui2 import info_dialog
-from calibre.gui2.actions import InterfaceAction
 
 
 def utc_now():
