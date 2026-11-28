@@ -98,6 +98,9 @@ empty autocomplete response for the full marketing title, followed by an
 exact ASIN discovery and a catalog record with the bare title. Require both
 authors, the synopsis and specific genre tags in Calibre. Reject a different
 ASIN, conflicting contributor, different base title, or conflicting subtitle.
+An initial compatible catalog row without the requested ASIN must not suppress
+the exact ASIN fallback; retain its unverified status until the edition check
+succeeds.
 
 Keep an identifier-free lookup for the original Bedded by the Headmaster.
 Exercise a catalog status prefix on the title, and verify that the original

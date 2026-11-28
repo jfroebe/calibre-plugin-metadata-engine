@@ -1795,6 +1795,8 @@ class MetadataEngineSource(Source):
             )
         base, separator, _ = query.partition(": ")
         decorated_kindle = bool(separator and re.fullmatch(r"B[A-Z0-9]{9}", asin))
+        if decorated_kindle:
+            deadline = started + min(timeout, 20)
         sorted_kindle = bool(
             re.fullmatch(r"B[A-Z0-9]{9}", asin)
             and self._restore_title_article(title) != title
@@ -1818,15 +1820,14 @@ class MetadataEngineSource(Source):
             and not abort.is_set()
         ):
             # Marketing subtitles may be absent from the catalog's search index.
-            deadline = started + min(timeout, 12)
-            ids = self._goodreads_suggestions(asin, min(remaining, 4))
+            ids = self._goodreads_suggestions(asin, min(remaining, 8))
         series, position = self._series_identity({"title": title})
         for goodreads_id in list(ids)[:3]:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or abort.is_set():
                 break
             row = self._goodreads_book(
-                goodreads_id, min(remaining, 12 if sorted_kindle else 4)
+                goodreads_id, min(remaining, 8 if decorated_kindle else 4)
             )
             if not row:
                 continue

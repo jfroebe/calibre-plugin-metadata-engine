@@ -53,6 +53,10 @@ class ReleaseGateTests(unittest.TestCase):
             gate.verify(self.manifest, self.evidence, "d" * 64, "f" * 64)
         with self.assertRaises(ValueError):
             gate.verify(self.manifest, self.evidence, "c" * 64, "e" * 64)
+        missing_feedback = deepcopy(self.evidence)
+        del missing_feedback["feedback_zip_sha256"]
+        with self.assertRaises(ValueError):
+            gate.verify(self.manifest, missing_feedback, "c" * 64, "f" * 64)
         for field in (
             "components",
             "snapshot_evidence",

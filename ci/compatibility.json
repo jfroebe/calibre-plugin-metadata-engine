@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "qualification_status": "candidate-unqualified",
-  "snapshot_origin": "jfroebe/metadata-engine-docker@9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6:release/components.json",
+  "snapshot_origin": "jfroebe/metadata-engine-docker@515ec8c27a7fafca26410f69ae9a93dd6fec02ab:release/components.json",
   "components": {
     "engine": {
       "repository": "jfroebe/metadata-engine",
@@ -17,7 +17,7 @@
     },
     "docker": {
       "repository": "jfroebe/metadata-engine-docker",
-      "sha": "9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6"
+      "sha": "515ec8c27a7fafca26410f69ae9a93dd6fec02ab"
     },
     "calibre_previous": {
       "repository": "jfroebe/calibre-plugin-metadata-engine",
@@ -40,8 +40,8 @@
   },
   "snapshot_evidence": {
     "repository": "jfroebe/metadata-engine-docker",
-    "run_id": 46170377285,
-    "head_sha": "9f84497d9de02b8e2c6ee8ee7818599ee9f5f2d6",
+    "run_id": 46197004906,
+    "head_sha": "515ec8c27a7fafca26410f69ae9a93dd6fec02ab",
     "workflow_path": ".github/workflows/validate-snapshot.yml",
     "postgresql": true
   },

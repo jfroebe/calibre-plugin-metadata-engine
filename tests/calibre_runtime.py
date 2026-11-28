@@ -831,50 +831,59 @@ class InstalledPluginTests(unittest.TestCase):
             "description": "An unverified catalog result.",
             "genres": ["Romance"],
         }
-        state = {
-            "Book:1": {
-                "__typename": "Book",
-                "legacyId": 58325014,
-                "titleComplete": "Branding Belle",
-                "primaryContributorEdge": {"node": {"__ref": "Author:1"}},
-                "secondaryContributorEdges": [
-                    {"role": "Author", "node": {"__ref": "Author:2"}}
-                ],
-                "details": {"asin": asin},
-                "description": "Belle travels to Miami for her dream tattoo.",
-                "bookGenres": [{"genre": {"name": "Contemporary Romance"}}],
-            },
-            "Author:1": {"name": authors[0]},
-            "Author:2": {"name": authors[1]},
-        }
-        data = json.dumps({"props": {"pageProps": {"apolloState": state}}})
-        initial = {
-            ("google_books", None): ([], None),
-            ("goodreads", None): ([partial], None),
-        }
-        with (
-            patch.object(self.plugin, "_initial_provider_batch", return_value=initial),
-            patch.object(self.plugin, "_search", return_value=[]),
-            patch.object(
-                self.plugin,
-                "_http_bytes",
-                side_effect=[
-                    b"[]",
-                    b'[{"bookId": "58325014", "title": "Branding Belle"}]',
-                    f'<script id="__NEXT_DATA__">{data}</script>'.encode(),
-                ],
-            ) as fetch,
-        ):
-            results = self.identify(
-                title=title, authors=authors, identifiers={"mobi-asin": asin}
-            )
-        matching = [
-            result for result in results if result.get_identifiers().get("asin") == asin
-        ]
-        self.assertEqual(len(matching), 1, results)
-        self.assertEqual(matching[0].authors, authors)
-        self.assertIn("Contemporary Romance", matching[0].tags)
-        self.assertEqual(fetch.call_count, 3)
+        for catalog_asin, accepted in ((asin, True), ("B000000001", False)):
+            with self.subTest(catalog_asin=catalog_asin):
+                initial = {
+                    ("google_books", None): ([], None),
+                    ("goodreads", None): ([deepcopy(partial)], None),
+                }
+                state = {
+                    "Book:1": {
+                        "__typename": "Book",
+                        "legacyId": 58325014,
+                        "titleComplete": "Branding Belle",
+                        "primaryContributorEdge": {"node": {"__ref": "Author:1"}},
+                        "secondaryContributorEdges": [
+                            {"role": "Author", "node": {"__ref": "Author:2"}}
+                        ],
+                        "details": {"asin": catalog_asin},
+                        "description": "Belle travels to Miami for her dream tattoo.",
+                        "bookGenres": [{"genre": {"name": "Contemporary Romance"}}],
+                    },
+                    "Author:1": {"name": authors[0]},
+                    "Author:2": {"name": authors[1]},
+                }
+                data = json.dumps({"props": {"pageProps": {"apolloState": state}}})
+                with (
+                    patch.object(
+                        self.plugin, "_initial_provider_batch", return_value=initial
+                    ),
+                    patch.object(self.plugin, "_search", return_value=[]),
+                    patch.object(
+                        self.plugin,
+                        "_http_bytes",
+                        side_effect=[
+                            b"[]",
+                            b'[{"bookId": "58325014", "title": "Branding Belle"}]',
+                            f'<script id="__NEXT_DATA__">{data}</script>'.encode(),
+                        ],
+                    ) as fetch,
+                ):
+                    results = self.identify(
+                        title=title,
+                        authors=authors,
+                        identifiers={"mobi-asin": asin},
+                    )
+                matching = [
+                    result
+                    for result in results
+                    if result.get_identifiers().get("asin") == asin
+                ]
+                self.assertEqual(len(matching), int(accepted), results)
+                if accepted:
+                    self.assertEqual(matching[0].authors, authors)
+                    self.assertIn("Contemporary Romance", matching[0].tags)
+                self.assertEqual(fetch.call_count, 3)
 
     def test_decorated_kindle_match_uses_structured_series_over_title_label(self):
         """Use the exact Kindle edition and prefer its structured series."""
@@ -1460,7 +1469,8 @@ class InstalledPluginTests(unittest.TestCase):
                         authors=[author],
                         identifiers={"mobi-asin": asin},
                     )
-                fetch.assert_called_once_with(url, 8)
+                self.assertEqual(fetch.call_args_list[0].args, (url, 8))
+                self.assertEqual(fetch.call_count, 1 if returned_asin == asin else 3)
                 self.assertEqual(result.get_identifiers()["asin"], asin)
                 if returned_asin == asin:
                     self.assertEqual(result.get_identifiers()["isbn"], isbn)
