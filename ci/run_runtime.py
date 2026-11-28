@@ -227,6 +227,8 @@ def main() -> None:
                     [
                         tools["calibre-debug"],
                         "-c",
+                        "from calibre.customize.ui import find_plugin; "
+                        "assert find_plugin('Metadata Engine Feedback') is not None; "
                         "from calibre_plugins.metadata_engine_feedback.ui import FeedbackAction; "
                         "assert FeedbackAction.name == 'Metadata Engine Feedback'",
                     ],
