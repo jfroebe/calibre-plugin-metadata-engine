@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date, datetime
 
@@ -17,6 +18,14 @@ FIELDS = (
     "series_index",
     "identifiers",
 )
+
+
+def stable_event_key(operation_id, kind, identity):
+    """Deduplicate repeated callbacks for the same action and operation."""
+    marker = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()[:24]
+    return f"{operation_id}:{kind}:{marker}"
 
 
 def plain(value):

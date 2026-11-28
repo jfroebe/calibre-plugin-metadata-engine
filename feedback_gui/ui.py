@@ -25,6 +25,7 @@ from calibre_plugins.metadata_engine_feedback.capture import (
     same_value,
     selected_provider,
     snapshot,
+    stable_event_key,
     widget_snapshot,
 )
 from qt.core import QEvent, QObject, Qt
@@ -251,7 +252,6 @@ class FeedbackAction(InterfaceAction):
         self.connection = source_connection()
         _base, _token, source_version = self.connection
         return {
-            "event_key": f"{operation_id}:{kind}:{uuid.uuid4().hex}",
             "operation_id": operation_id,
             "library_id": self.library_id(dialog),
             "book_id": int(dialog.book_id),
@@ -271,9 +271,17 @@ class FeedbackAction(InterfaceAction):
             or not getattr(dialog, "book_id", None)
         ):
             return
-        self.outbox.add(
-            {**self.base_event(dialog, operation_id, kind, outcome), **details}
-        )
+        event = {**self.base_event(dialog, operation_id, kind, outcome), **details}
+        identity = {
+            "operation_id": operation_id,
+            "event_type": kind,
+            "outcome": outcome,
+            "library_id": event["library_id"],
+            "book_id": event["book_id"],
+            "details": details,
+        }
+        event["event_key"] = stable_event_key(operation_id, kind, identity)
+        self.outbox.add(event)
 
     def install_hooks(self):
         """Wrap the narrow Calibre 9.15+ single-book workflow once per process."""

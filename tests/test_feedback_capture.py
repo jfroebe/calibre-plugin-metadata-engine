@@ -40,6 +40,18 @@ class FeedbackCaptureTests(unittest.TestCase):
             capture.selected_provider(SimpleNamespace()), "calibre_merged_unknown"
         )
 
+    def test_repeated_gui_callback_keeps_event_key(self):
+        """Keep one key when the same selected candidate callback repeats."""
+        details = {"provider": "Amazon", "fields": {"title": "The Book"}}
+        first = capture.stable_event_key("operation-1", "source_selected", details)
+        self.assertEqual(
+            first,
+            capture.stable_event_key("operation-1", "source_selected", dict(details)),
+        )
+        self.assertNotEqual(
+            first, capture.stable_event_key("operation-2", "source_selected", details)
+        )
+
     def test_scoped_ranking_explains_and_preserves_fields(self):
         """Rank matching candidates without rewriting their metadata."""
         amazon = SimpleNamespace(
