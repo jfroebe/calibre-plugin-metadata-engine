@@ -3418,8 +3418,8 @@ class InstalledPluginTests(unittest.TestCase):
             "Narrator(s)", self.plugin._to_metadata(paperback, 0).comments or ""
         )
 
-    def test_identifier_followup_dedupes_same_kindle_edition(self):
-        """A followed Goodreads ISBN must not duplicate an earlier ASIN row."""
+    def test_identifier_followup_prunes_redundant_kindle_edition(self):
+        """A followed ISBN+ASIN record supersedes an ASIN-only duplicate."""
         title = "Pumpkin Spice & Poltergeist: A cozy sapphic paranormal rom-com"
         authors = ["Ali K. Mulford", "K. Elle Morrison"]
         isbn, asin = "9781923184145", "B0D6R3GNS8"

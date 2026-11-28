@@ -361,9 +361,6 @@ class MetadataEngineSource(Source):
                 timeout,
                 goodreads_editions,
             )
-            # Identifier follow-ups can add a richer record for an edition
-            # already returned under a marketing subtitle by another source.
-            rows = self._dedupe(rows)
             series, position = self._series_identity({"title": title})
             if series and position is not None:
                 series_target = {"series": [{"name": series, "index": position}]}
@@ -528,6 +525,29 @@ class MetadataEngineSource(Source):
                 and self._matches_requested(row, title, authors, identifiers)
             ]
             if exact:
+                complete = (
+                    [
+                        row
+                        for row in exact
+                        if isbn == self._canonical_isbn(row.get("isbn"))
+                        and asin == self._cover_asin(row)
+                    ]
+                    if isbn and asin
+                    else []
+                )
+                if complete:
+                    exact = [
+                        row
+                        for row in exact
+                        if row in complete
+                        or not (
+                            self._cover_asin(row) == asin
+                            and not self._canonical_isbn(row.get("isbn"))
+                            and any(
+                                self._same_edition(row, winner) for winner in complete
+                            )
+                        )
+                    ]
                 for winner in exact:
                     # Require numbered series evidence before borrowing subjects
                     # across explicitly different ISBNs.
