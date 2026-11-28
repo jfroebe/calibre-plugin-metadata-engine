@@ -53,6 +53,8 @@ jobs:
         run: python -m ruff format --diff ci tests
       - run: python -m ruff format --check ci tests
       - run: python ci/unit_report.py --pattern test_package.py --report reports/package.xml
+      - run: python ci/unit_report.py --pattern test_feedback_capture.py --report reports/feedback.xml
+      - run: python ci/package_feedback.py
       - run: python ci/unit_report.py --pattern test_qualification.py --report reports/qualification.xml
       - run: python ci/unit_report.py --pattern test_runtime_harness.py --report reports/harness.xml
       - run: python ci/unit_report.py --pattern test_snapshot_gate.py --require-no-skips --report reports/snapshot.xml
@@ -73,7 +75,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: calibre-candidate-${{ github.sha }}
-          path: Calibre-Metadata-Engine.zip
+          path: |
+            Calibre-Metadata-Engine.zip
+            Calibre-Metadata-Feedback.zip
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -137,6 +141,7 @@ jobs:
         run: |
           python ci/run_runtime.py --calibre-bin "$CALIBRE_TEST_BIN" \
             --zip Calibre-Metadata-Engine.zip \
+            --feedback-zip Calibre-Metadata-Feedback.zip \
             --previous-zip previous/Calibre-Metadata-Engine.zip \
             --report reports/native
       - uses: actions/upload-artifact@v4

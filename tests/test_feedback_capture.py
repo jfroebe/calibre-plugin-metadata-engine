@@ -1,0 +1,87 @@
+"""Regression coverage for field-scoped feedback and the companion artifact."""
+
+import importlib.util
+import unittest
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location(
+    "feedback_capture", ROOT / "feedback_gui/capture.py"
+)
+capture = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(capture)
+package_spec = importlib.util.spec_from_file_location(
+    "feedback_package", ROOT / "ci/package_feedback.py"
+)
+package = importlib.util.module_from_spec(package_spec)
+package_spec.loader.exec_module(package)
+
+
+class FeedbackCaptureTests(unittest.TestCase):
+    """Exercise scoped GUI feedback extraction and artifact integrity."""
+
+    def test_only_touched_changed_field_is_correction(self):
+        """Record only a changed field that received owner input."""
+        before = {"title": "Amazon title", "publisher": "Old publisher"}
+        after = {"title": "Owner title", "publisher": "New publisher"}
+        self.assertEqual(
+            capture.changed_fields(before, after, {"title"}),
+            {
+                "title": {"before": "Amazon title", "after": "Owner title"},
+            },
+        )
+        self.assertEqual(capture.changed_fields(before, before, {"title"}), {})
+
+    def test_merged_candidate_has_unknown_provenance(self):
+        """Avoid inventing a source for Calibre merged candidates."""
+        self.assertEqual(
+            capture.selected_provider(SimpleNamespace()), "calibre_merged_unknown"
+        )
+
+    def test_scoped_ranking_explains_and_preserves_fields(self):
+        """Rank matching candidates without rewriting their metadata."""
+        amazon = SimpleNamespace(
+            title="Amazon",
+            languages=["eng"],
+            gui_rank=0,
+            identify_plugin=SimpleNamespace(name="Amazon"),
+        )
+        engine = SimpleNamespace(
+            title="Engine",
+            languages=["eng"],
+            gui_rank=1,
+            identify_plugin=SimpleNamespace(name="Metadata Engine"),
+        )
+        rule = {
+            "scope": {
+                "provider": "metadata engine",
+                "field": "title",
+                "language": "en",
+            },
+            "evidence": {"books": 4},
+            "score_delta": 0.03,
+            "active": True,
+        }
+        ordered = capture.rank_candidates([amazon, engine], [rule])
+        self.assertIs(ordered[0][0], engine)
+        self.assertEqual(ordered[0][1], [rule])
+        self.assertEqual(amazon.title, "Amazon")
+        self.assertEqual(engine.title, "Engine")
+
+    def test_companion_zip_is_source_exact_and_reproducible(self):
+        """Require stable bytes and the complete Calibre namespace marker."""
+        first = package.build()
+        contents = first["sha256"]
+        self.assertEqual(package.build()["sha256"], contents)
+        with zipfile.ZipFile(package.OUTPUT) as archive:
+            self.assertEqual(set(archive.namelist()), set(package.FILES))
+            for name in package.FILES:
+                self.assertEqual(
+                    archive.read(name), (package.SOURCE / name).read_bytes()
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,14 @@
 
 A **Calibre metadata-source plugin** that connects Calibre to [metadata-engine](https://github.com/jfroebe/metadata-engine). This repository contains the Calibre plugin; it is not a metadata-engine plugin.
 
+## Metadata feedback companion (review candidate)
+
+`Calibre-Metadata-Feedback.zip` is a separate Calibre GUI plugin because a metadata source worker cannot observe the selected result or the library commit. Install it alongside `Calibre-Metadata-Engine.zip` after the feedback release is reviewed and qualified. It uses the source plugin's configured server URL and API token; the engine must have the matching `feedback.ingest_token`. This review candidate is not part of the current qualified release.
+
+The companion observes Calibre's single-book **Edit metadata → Download metadata** flow. It records displayed results, explicit selections, applied fields, completed/canceled/failed operations, and individual owner edits. Its local SQLite outbox retries delivery with the same event key. It records provenance only when the selected result has a known source; Calibre's merged cross-source results remain marked unknown. It also reads scoped rules from the engine and shows ranking explanations in the results table tooltip. It does not edit book metadata on its own.
+
+Build and test this exact candidate with `python3 ci/package_feedback.py` and `python3 -m unittest tests.test_feedback_capture`. The existing Meta worker validation installs both ZIPs in an isolated Calibre profile. Before enabling production, confirm the installed Calibre version and GUI compatibility, inspect `/health.feedback`, verify a disposable-book event in PostgreSQL, and confirm the persistent `/config/METADATA.md` digest. Keep the production library untouched until the reviewed release and disposable checks pass.
+
 ## Author and assistance
 
 **Author:** Jason Froebe

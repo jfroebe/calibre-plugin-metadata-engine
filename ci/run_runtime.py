@@ -108,6 +108,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--calibre-bin", type=Path, required=True)
     parser.add_argument("--zip", type=Path, required=True)
+    parser.add_argument("--feedback-zip", type=Path)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--engine-root", type=Path)
     parser.add_argument("--previous-zip", type=Path)
@@ -211,6 +212,28 @@ def main() -> None:
             command(
                 [tools["calibre-customize"], "-a", str(archive)], env, report, "install"
             )
+            if args.feedback_zip:
+                command(
+                    [
+                        tools["calibre-customize"],
+                        "-a",
+                        str(args.feedback_zip.resolve()),
+                    ],
+                    env,
+                    report,
+                    "install-feedback",
+                )
+                command(
+                    [
+                        tools["calibre-debug"],
+                        "-c",
+                        "from calibre_plugins.metadata_engine_feedback.ui import FeedbackAction; "
+                        "assert FeedbackAction.name == 'Metadata Engine Feedback'",
+                    ],
+                    env,
+                    report,
+                    "import-feedback",
+                )
             if args.previous_zip:
                 actual = command(
                     [
@@ -234,6 +257,8 @@ def main() -> None:
             )
             if "Metadata Engine" not in listing:
                 raise AssertionError("Metadata Engine was not registered")
+            if args.feedback_zip and "Metadata Engine Feedback" not in listing:
+                raise AssertionError("Metadata Engine Feedback was not registered")
             command(
                 [tools["calibre-debug"], "-e", str(ROOT / "tests/calibre_runtime.py")],
                 env,
