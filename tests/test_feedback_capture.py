@@ -72,6 +72,33 @@ class FeedbackCaptureTests(unittest.TestCase):
             {"provider": "Goodreads", "stage": "applied_book"},
         )
 
+    def test_unchanged_provider_field_keeps_prior_source(self):
+        """Do not attribute an unchanged download field to the new provider."""
+        baseline = {"title": "Original", "publisher": "Earlier publisher"}
+        preview = {"title": "Amazon title", "publisher": "Earlier publisher"}
+        fields = capture.provider_preview_fields(
+            {"title": "Amazon title", "publisher": "Earlier publisher"},
+            baseline,
+            preview,
+        )
+        self.assertEqual(fields, {"title": "Amazon title"})
+        after = {"title": "Owner title", "publisher": "Owner publisher"}
+        corrections = capture.correction_details(
+            preview,
+            after,
+            after,
+            {"title", "publisher"},
+            fields,
+            "Amazon",
+            "owner_confirmed",
+            lambda field, value: "Goodreads" if field == "publisher" else None,
+        )
+        self.assertEqual(
+            corrections["publisher"]["provenance"],
+            {"provider": "Goodreads", "stage": "applied_book"},
+        )
+        self.assertEqual(corrections["title"]["provenance"]["provider"], "Amazon")
+
     def test_merged_candidate_has_unknown_provenance(self):
         """Avoid inventing a source for Calibre merged candidates."""
         self.assertEqual(

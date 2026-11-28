@@ -64,6 +64,17 @@ def changed_fields(before, after, explicitly_touched):
     }
 
 
+def provider_preview_fields(candidate_fields, before_fetch, preview):
+    """Keep fields the chosen provider actually changed in the editor."""
+    return {
+        field: preview[field]
+        for field in candidate_fields
+        if field in preview
+        and field in before_fetch
+        and not same_value(preview[field], before_fetch[field])
+    }
+
+
 def selected_provider(book):
     """Do not invent provenance for Calibre's cross-source merged results."""
     plugin = getattr(book, "identify_plugin", None)

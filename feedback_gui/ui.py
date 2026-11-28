@@ -26,6 +26,7 @@ from calibre_plugins.metadata_engine_feedback.capture import (
     language_scope,
     normalized_fields,
     plain,
+    provider_preview_fields,
     rank_candidates,
     resolve_provider_confirmation,
     same_value,
@@ -505,13 +506,13 @@ class FeedbackAction(InterfaceAction):
                 provider = pending["provider"]
                 candidate_fields = pending["fields"]
                 preview = pending["provider_snapshot"]
+                provider_fields = provider_preview_fields(
+                    candidate_fields, pending["before_fetch"], preview
+                )
                 accepted = {
                     field: after[field]
-                    for field in candidate_fields
+                    for field in provider_fields
                     if field in after
-                    and field in preview
-                    and field in pending["before_fetch"]
-                    and not same_value(preview[field], pending["before_fetch"][field])
                     and same_value(after[field], preview[field])
                 }
                 action.record(
@@ -537,7 +538,7 @@ class FeedbackAction(InterfaceAction):
                     after,
                     visible,
                     touched,
-                    candidate_fields,
+                    provider_fields,
                     provider,
                     pending["provenance_method"],
                     lambda field, value: action.outbox.prior_provider(
