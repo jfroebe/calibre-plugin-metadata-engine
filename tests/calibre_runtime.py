@@ -831,11 +831,18 @@ class InstalledPluginTests(unittest.TestCase):
             "description": "An unverified catalog result.",
             "genres": ["Romance"],
         }
-        for catalog_asin, accepted in ((asin, True), ("B000000001", False)):
-            with self.subTest(catalog_asin=catalog_asin):
+        for catalog_asin, initial_asin, accepted in (
+            (asin, None, True),
+            (asin, asin, True),
+            ("B000000001", asin, False),
+        ):
+            with self.subTest(catalog_asin=catalog_asin, initial_asin=initial_asin):
+                first = deepcopy(partial)
+                if initial_asin:
+                    first.update(source="asintojson", asin=initial_asin)
                 initial = {
                     ("google_books", None): ([], None),
-                    ("goodreads", None): ([deepcopy(partial)], None),
+                    ("goodreads", None): ([first], None),
                 }
                 state = {
                     "Book:1": {
@@ -877,12 +884,17 @@ class InstalledPluginTests(unittest.TestCase):
                 matching = [
                     result
                     for result in results
-                    if result.get_identifiers().get("asin") == asin
+                    if result.get_identifiers().get("goodreads") == "58325014"
+                    and result.get_identifiers().get("asin") == asin
                 ]
                 self.assertEqual(len(matching), int(accepted), results)
                 if accepted:
                     self.assertEqual(matching[0].authors, authors)
                     self.assertIn("Contemporary Romance", matching[0].tags)
+                else:
+                    self.assertTrue(
+                        all("Contemporary Romance" not in row.tags for row in results)
+                    )
                 self.assertEqual(fetch.call_count, 3)
 
     def test_decorated_kindle_match_uses_structured_series_over_title_label(self):

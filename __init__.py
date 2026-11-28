@@ -451,13 +451,23 @@ class MetadataEngineSource(Source):
                     not rows
                     or (
                         (sorted_kindle or decorated_kindle)
-                        and not any(self._cover_asin(row) == asin for row in rows)
+                        and not any(
+                            row.get("source") == "goodreads"
+                            and self._cover_asin(row) == asin
+                            for row in rows
+                        )
                     )
                 )
             ):
                 try:
                     recovered = self._goodreads_work_fallback(
                         title, authors, abort, timeout, identifiers
+                    )
+                    _log(
+                        log,
+                        "info",
+                        "Metadata Engine Goodreads exact-edition fallback candidates=%d",
+                        len(recovered),
                     )
                     rows = recovered or rows
                 except (OSError, RuntimeError, ValueError) as exc:
