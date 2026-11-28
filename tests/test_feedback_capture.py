@@ -40,6 +40,22 @@ class FeedbackCaptureTests(unittest.TestCase):
             capture.selected_provider(SimpleNamespace()), "calibre_merged_unknown"
         )
 
+    def test_opf_provider_needs_explicit_confirmation(self):
+        """Keep merged results unknown unless the owner confirms one source."""
+        book = SimpleNamespace()
+        self.assertEqual(
+            capture.resolve_provider_confirmation(book, "Amazon", False),
+            ("calibre_merged_unknown", "unverified"),
+        )
+        self.assertEqual(
+            capture.resolve_provider_confirmation(book, "Merged / unknown", True),
+            ("calibre_merged_unknown", "unverified"),
+        )
+        self.assertEqual(
+            capture.resolve_provider_confirmation(book, "Amazon", True),
+            ("Amazon", "owner_confirmed"),
+        )
+
     def test_repeated_gui_callback_keeps_event_key(self):
         """Keep one key when the same selected candidate callback repeats."""
         details = {"provider": "Amazon", "fields": {"title": "The Book"}}

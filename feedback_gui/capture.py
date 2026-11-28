@@ -74,6 +74,16 @@ def selected_provider(book):
     )
 
 
+def resolve_provider_confirmation(book, choice, accepted):
+    """Attribute OPF results only when their provider was explicitly confirmed."""
+    provider = selected_provider(book)
+    if provider != "calibre_merged_unknown":
+        return provider, "calibre_source"
+    if accepted and choice and choice != "Merged / unknown":
+        return str(choice), "owner_confirmed"
+    return "calibre_merged_unknown", "unverified"
+
+
 def normalized_fields(fields):
     """Remove absent values; a display-only candidate never reaches this helper."""
     return {

@@ -22,13 +22,14 @@ from calibre_plugins.metadata_engine_feedback.capture import (
     normalized_fields,
     plain,
     rank_candidates,
+    resolve_provider_confirmation,
     same_value,
     selected_provider,
     snapshot,
     stable_event_key,
     widget_snapshot,
 )
-from qt.core import QEvent, QObject, Qt
+from qt.core import QEvent, QInputDialog, QObject, Qt
 
 from calibre.constants import config_dir, numeric_version
 from calibre.customize.ui import find_plugin
@@ -49,6 +50,26 @@ def source_connection():
         token = str(plugin.prefs.get("api_token", "") or "").strip()
         return url, token, ".".join(map(str, plugin.version))
     return "", "", None
+
+
+def confirmed_provider(download, book):
+    """Ask for a source only when Calibre dropped its identity in OPF."""
+    provider = selected_provider(book)
+    if provider != "calibre_merged_unknown":
+        return resolve_provider_confirmation(book, None, False)
+    from calibre.customize.ui import metadata_plugins
+
+    names = sorted({plugin.name for plugin in metadata_plugins(["identify"])})
+    unknown = "Merged / unknown"
+    choice, accepted = QInputDialog.getItem(
+        download,
+        "Confirm metadata source",
+        "Calibre may combine sources. Select one only if this result belongs to a single source:",
+        [unknown, *names],
+        0,
+        False,
+    )
+    return resolve_provider_confirmation(book, choice, accepted)
 
 
 class Outbox:
@@ -318,7 +339,7 @@ class FeedbackAction(InterfaceAction):
             parent = download.parent()
             operation_id = getattr(download, "_feedback_operation_id", None)
             if operation_id and parent and book is not None:
-                provider = selected_provider(book)
+                provider, provenance_method = confirmed_provider(download, book)
                 fields = {
                     field: plain(getattr(book, field, None))
                     for field in FIELDS
@@ -329,6 +350,7 @@ class FeedbackAction(InterfaceAction):
                 parent._feedback_selected = {
                     "operation_id": operation_id,
                     "provider": provider,
+                    "provenance_method": provenance_method,
                     "fields": normalized_fields(fields),
                     "identifiers": plain(getattr(book, "identifiers", {})),
                 }
@@ -463,6 +485,8 @@ class FeedbackAction(InterfaceAction):
             return result
 
         def apply(dialog, *args, **kwargs):
+            if dialog.db is None:
+                return original_apply(dialog, *args, **kwargs)
             before = snapshot(dialog.db.get_metadata(dialog.book_id, index_is_id=True))
             visible = widget_snapshot(dialog)
             touched = set(dialog._feedback_touched)
@@ -515,6 +539,7 @@ class FeedbackAction(InterfaceAction):
                         "provenance": {
                             "provider": provider,
                             "stage": "download_preview",
+                            "method": pending["provenance_method"],
                         },
                     }
                     for field, value in corrections.items()
