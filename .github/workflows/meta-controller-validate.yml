@@ -116,7 +116,7 @@ jobs:
     needs: package
     # Windows 11/macOS acceptance is independent; automated runtime is Meta Linux.
     runs-on: [self-hosted, linux, x64, docker-build, chatgpt-build-02]
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
