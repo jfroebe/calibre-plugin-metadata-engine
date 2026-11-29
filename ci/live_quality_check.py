@@ -191,6 +191,9 @@ def check_cover_quality(engine, sources, book, case, stalled_sources):
                     {
                         "timed_out": worker.is_alive(),
                         "aborted": worker.abort.is_set(),
+                        "queued_images": len(downloads),
+                        "queued_bytes": [len(data) for _, data in downloads],
+                        "decoded_sizes": sizes,
                         "log": worker.buf.getvalue()[-12000:],
                     },
                     sort_keys=True,
