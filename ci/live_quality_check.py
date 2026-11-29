@@ -184,6 +184,19 @@ def check_cover_quality(engine, sources, book, case, stalled_sources):
             "artwork_size": max(artwork, key=quality, default=None),
             "seconds": worker.time_spent,
         }
+        if source.name == engine.name and not sizes:
+            print(
+                "LIVE_ENGINE_COVER_DIAGNOSTIC="
+                + json.dumps(
+                    {
+                        "timed_out": worker.is_alive(),
+                        "aborted": worker.abort.is_set(),
+                        "log": worker.buf.getvalue()[-12000:],
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
 
     # Image searches may return artwork unrelated to this edition. Record their
     # results, but use only catalog sources in the size gate.
