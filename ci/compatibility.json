@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "qualification_status": "candidate-unqualified",
+  "qualification_status": "qualified",
   "snapshot_origin": "jfroebe/metadata-engine-docker@6961fd6a8d49cd15484f69f2302fd6629660b356:release/components.json",
   "components": {
     "engine": {
