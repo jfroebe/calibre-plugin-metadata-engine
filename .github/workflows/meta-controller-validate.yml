@@ -16,6 +16,10 @@ on:
         type: choice
         options: [ci, release]
         default: ci
+      live_case:
+        description: Exact case title for a diagnostic retry; skips qualification
+        type: string
+        default: ''
   workflow_call:
     inputs:
       mode:
@@ -197,6 +201,8 @@ jobs:
               print('CALIBRE_TEST_BIN=' + binary, file=output)
           PY
       - name: Live regression against working-test metadata engine
+        env:
+          LIVE_QUALITY_CASE: ${{ inputs.live_case || '' }}
         run: |
           export CALIBRE_CONFIG_DIRECTORY="$(mktemp -d "$RUNNER_TEMP/calibre-live.XXXXXX")"
           trap 'rm -rf "$CALIBRE_CONFIG_DIRECTORY"' EXIT
@@ -260,7 +266,7 @@ jobs:
 
   qualification:
     needs: [package, native-runtime, integration-evidence]
-    if: always()
+    if: ${{ always() && !inputs.live_case }}
     runs-on: [self-hosted, linux, x64, calibre-controller, chatgpt-dev]
     timeout-minutes: 2
     steps:
