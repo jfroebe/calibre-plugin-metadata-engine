@@ -3,10 +3,10 @@
   "qualification_status": "qualified",
   "scope": "calibre-integration",
   "repository": "jfroebe/metadata-engine-docker",
-  "run_id": 46208753183,
+  "run_id": 46213600403,
   "workflow_sha": "6961fd6a8d49cd15484f69f2302fd6629660b356",
-  "source_sha": "b4e821d620f62214835bc9b868fbec83e9ffcab9",
-  "zip_sha256": "300fa736dbf8714bdd3f77ea2bfd890b39d86985782ec9ab47511aa697b369c3",
+  "source_sha": "63f7fd6006ebb30ea2405cd0341bac5aeebcd399",
+  "zip_sha256": "b997df33fbf33f2f179f99a759f60ac4d12bab2e6ef736943c1977c34fb22607",
   "feedback_zip_sha256": "435d9b8fbdfd179371213bb2eac3a1ab106eb3e802a49ead4fdc86fd36cb8aee",
   "components": {
     "engine": {
