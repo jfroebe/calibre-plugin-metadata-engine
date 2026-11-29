@@ -184,6 +184,22 @@ def check_cover_quality(engine, sources, book, case, stalled_sources):
             "artwork_size": max(artwork, key=quality, default=None),
             "seconds": worker.time_spent,
         }
+        if name == engine.name and not artwork:
+            print(
+                "LIVE_ENGINE_COVER_DIAGNOSTIC="
+                + json.dumps(
+                    {
+                        "timed_out": worker.is_alive(),
+                        "aborted": worker.abort.is_set(),
+                        "queued_images": len(downloads),
+                        "queued_bytes": [len(data) for _, data in downloads],
+                        "decoded_sizes": sizes,
+                        "log": worker.buf.getvalue()[-12000:],
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
 
     # Image searches may return artwork unrelated to this edition. Record their
     # results, but use only catalog sources in the size gate.
@@ -650,6 +666,16 @@ def main():
             "timeout": 30,
         },
     ]
+    selected_case = os.environ.get("LIVE_QUALITY_CASE", "").strip()
+    if selected_case:
+        cases = [
+            case
+            for case in cases
+            if selected_case in {case["title"], case.get("expected_title")}
+        ]
+        if len(cases) != 1:
+            raise ValueError(f"Expected exactly one live case: {selected_case}")
+        print("LIVE_QUALITY_TARGET=" + selected_case, flush=True)
     for case in cases:
         queue = Queue()
         started = time.monotonic()

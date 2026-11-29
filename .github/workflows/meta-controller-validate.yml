@@ -16,6 +16,10 @@ on:
         type: choice
         options: [ci, release]
         default: ci
+      live_case:
+        description: Exact case title for a diagnostic retry; skips qualification
+        type: string
+        default: ''
   workflow_call:
     inputs:
       mode:
@@ -42,7 +46,32 @@ jobs:
           test "$(hostname -s)" = chatgpt-dev
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
+      - name: Verify test steps retain the relay
+        run: |
+          test "$http_proxy" = "http://192.168.0.59:8118"
+          test "$https_proxy" = "$http_proxy"
       - name: Isolate Python tools on the Meta worker
         run: |
           python3 -m venv "$RUNNER_TEMP/calibre-tools-$GITHUB_RUN_ID-$GITHUB_JOB-$GITHUB_RUN_ATTEMPT"
@@ -53,6 +82,8 @@ jobs:
         run: python -m ruff format --diff ci tests
       - run: python -m ruff format --check ci tests
       - run: python ci/unit_report.py --pattern test_package.py --report reports/package.xml
+      - run: python ci/unit_report.py --pattern test_feedback_capture.py --report reports/feedback.xml
+      - run: python ci/package_feedback.py
       - run: python ci/unit_report.py --pattern test_qualification.py --report reports/qualification.xml
       - run: python ci/unit_report.py --pattern test_runtime_harness.py --report reports/harness.xml
       - run: python ci/unit_report.py --pattern test_snapshot_gate.py --require-no-skips --report reports/snapshot.xml
@@ -73,7 +104,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: calibre-candidate-${{ github.sha }}
-          path: Calibre-Metadata-Engine.zip
+          path: |
+            Calibre-Metadata-Engine.zip
+            Calibre-Metadata-Feedback.zip
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -87,7 +120,7 @@ jobs:
     needs: package
     # Windows 11/macOS acceptance is independent; automated runtime is Meta Linux.
     runs-on: [self-hosted, linux, x64, docker-build, chatgpt-build-02]
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -97,14 +130,56 @@ jobs:
           test "$(hostname -s)" = chatgpt-build-02
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.package.outputs.previous }}
           path: previous
           persist-credentials: false
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
       - name: Isolate Python tools on the Meta worker
         run: |
           python3 -m venv "$RUNNER_TEMP/calibre-tools-$GITHUB_RUN_ID-$GITHUB_JOB-$GITHUB_RUN_ATTEMPT"
@@ -126,6 +201,8 @@ jobs:
               print('CALIBRE_TEST_BIN=' + binary, file=output)
           PY
       - name: Live regression against working-test metadata engine
+        env:
+          LIVE_QUALITY_CASE: ${{ inputs.live_case || '' }}
         run: |
           export CALIBRE_CONFIG_DIRECTORY="$(mktemp -d "$RUNNER_TEMP/calibre-live.XXXXXX")"
           trap 'rm -rf "$CALIBRE_CONFIG_DIRECTORY"' EXIT
@@ -137,6 +214,7 @@ jobs:
         run: |
           python ci/run_runtime.py --calibre-bin "$CALIBRE_TEST_BIN" \
             --zip Calibre-Metadata-Engine.zip \
+            --feedback-zip Calibre-Metadata-Feedback.zip \
             --previous-zip previous/Calibre-Metadata-Engine.zip \
             --report reports/native
       - uses: actions/upload-artifact@v4
@@ -156,9 +234,30 @@ jobs:
           test "$(hostname -s)" = chatgpt-dev
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           name: calibre-candidate-${{ github.sha }}
@@ -167,7 +266,7 @@ jobs:
 
   qualification:
     needs: [package, native-runtime, integration-evidence]
-    if: always()
+    if: ${{ always() && !inputs.live_case }}
     runs-on: [self-hosted, linux, x64, calibre-controller, chatgpt-dev]
     timeout-minutes: 2
     steps:
@@ -176,9 +275,30 @@ jobs:
           test "$(hostname -s)" = chatgpt-dev
           test "$(id -un)" = agent
           test -S /var/run/docker.sock
+      - name: Save and clear proxy for checkout
+        run: |
+          printf '%s\n' \
+            "CHECKOUT_PROXY_HTTP_PROXY=${HTTP_PROXY-}" \
+            "CHECKOUT_PROXY_HTTPS_PROXY=${HTTPS_PROXY-}" \
+            "CHECKOUT_PROXY_ALL_PROXY=${ALL_PROXY-}" \
+            "CHECKOUT_PROXY_http_proxy=${http_proxy-}" \
+            "CHECKOUT_PROXY_https_proxy=${https_proxy-}" \
+            "CHECKOUT_PROXY_all_proxy=${all_proxy-}" \
+            'HTTP_PROXY=' 'HTTPS_PROXY=' 'ALL_PROXY=' \
+            'http_proxy=' 'https_proxy=' 'all_proxy=' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Restore proxy after checkout
+        if: always()
+        run: |
+          printf '%s\n' \
+            "HTTP_PROXY=$CHECKOUT_PROXY_HTTP_PROXY" \
+            "HTTPS_PROXY=$CHECKOUT_PROXY_HTTPS_PROXY" \
+            "ALL_PROXY=$CHECKOUT_PROXY_ALL_PROXY" \
+            "http_proxy=$CHECKOUT_PROXY_http_proxy" \
+            "https_proxy=$CHECKOUT_PROXY_https_proxy" \
+            "all_proxy=$CHECKOUT_PROXY_all_proxy" >> "$GITHUB_ENV"
       - name: Require actual validation results
         env:
           RESULTS: ${{ toJSON(needs) }}

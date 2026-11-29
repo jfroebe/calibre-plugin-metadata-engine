@@ -98,6 +98,16 @@ empty autocomplete response for the full marketing title, followed by an
 exact ASIN discovery and a catalog record with the bare title. Require both
 authors, the synopsis and specific genre tags in Calibre. Reject a different
 ASIN, conflicting contributor, different base title, or conflicting subtitle.
+An initial compatible catalog row without the requested ASIN must not suppress
+the exact ASIN fallback; retain its unverified status until the edition check
+succeeds.
+For `Blood Night`, preserve a matching canonical ISBN and synopsis from Google
+Books. An ASIN-only Goodreads fallback must not displace that edition evidence.
+For `Pumpkin Spice & Poltergeist`, an ISBN-backed Goodreads follow-up and an
+ASIN-backed provider row describe one Kindle edition even when their displayed
+subtitles differ. The Goodreads record has both authors and an explicit Kindle
+format; the ASIN row can be authorless. Keep one result with the corroborated
+ISBN and subjects, while preserving both candidates for a print-format record.
 
 Keep an identifier-free lookup for the original Bedded by the Headmaster.
 Exercise a catalog status prefix on the title, and verify that the original
@@ -179,3 +189,11 @@ four declared members.
 The current regression covers `Wicked Darlings 1: A Court of Sugar and Spice`
 alongside `Spice Travels` and `Smoke & Spice`. These are test cases, not
 production title-specific exceptions.
+
+For `Spice Box: Sixteen Steamy Stories`, compare the exact Goodreads edition
+(`22027809`, ISBN `9781311437068`) with the ISBNLab image and the Kindle ASIN.
+The catalog spells one contributor `Sarah Mäkelä`; the Calibre request uses
+`Sarah Makela`. Match these names for identity without changing the displayed
+credit. ISBNLab currently supplies a 98×147 image, which cannot outrank a
+decodable cover at least 100 pixels wide and high. Keep the strict live cover
+comparison against the Goodreads 300×450 artwork.

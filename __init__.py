@@ -441,20 +441,46 @@ class MetadataEngineSource(Source):
                 re.fullmatch(r"B[A-Z0-9]{9}", asin)
                 and self._restore_title_article(self._text(title) or "") != title
             )
+            decorated_kindle = re.fullmatch(
+                r"B[A-Z0-9]{9}", asin
+            ) and ":" in self._text(title)
             if (
                 "goodreads" in provider_ids
                 and (not identifiers or re.fullmatch(r"B[A-Z0-9]{9}", asin))
                 and (
                     not rows
                     or (
-                        sorted_kindle
-                        and not any(self._cover_asin(row) == asin for row in rows)
+                        (sorted_kindle or decorated_kindle)
+                        and not any(
+                            row.get("source") == "goodreads"
+                            and self._cover_asin(row) == asin
+                            for row in rows
+                        )
+                        and not any(
+                            (
+                                self._cover_asin(row) == asin
+                                and self._usable_description(row.get("description"))
+                            )
+                            or (
+                                self._canonical_isbn(row.get("isbn"))
+                                and self._matches_requested(
+                                    row, title, authors, identifiers
+                                )
+                            )
+                            for row in rows
+                        )
                     )
                 )
             ):
                 try:
                     recovered = self._goodreads_work_fallback(
                         title, authors, abort, timeout, identifiers
+                    )
+                    _log(
+                        log,
+                        "info",
+                        "Metadata Engine Goodreads exact-edition fallback candidates=%d",
+                        len(recovered),
                     )
                     rows = recovered or rows
                 except (OSError, RuntimeError, ValueError) as exc:
@@ -499,6 +525,80 @@ class MetadataEngineSource(Source):
                 and self._matches_requested(row, title, authors, identifiers)
             ]
             if exact:
+                complete = (
+                    [
+                        row
+                        for row in exact
+                        if isbn == self._canonical_isbn(row.get("isbn"))
+                        and asin == self._cover_asin(row)
+                    ]
+                    if isbn and asin
+                    else []
+                )
+
+                def kindle_format(row):
+                    extra = row.get("extra")
+                    return isinstance(extra, dict) and bool(
+                        re.search(
+                            r"\b(?:kindle|e-?book)\b",
+                            str(extra.get("format") or ""),
+                            re.IGNORECASE,
+                        )
+                    )
+
+                kindle_isbn = (
+                    [
+                        row
+                        for row in exact
+                        if isbn == self._canonical_isbn(row.get("isbn"))
+                        and kindle_format(row)
+                    ]
+                    if isbn and asin
+                    else []
+                )
+
+                def redundant_asin_row(row):
+                    if (
+                        row.get("source") != "asintojson"
+                        or self._cover_asin(row) != asin
+                        or self._canonical_isbn(row.get("isbn"))
+                    ):
+                        return False
+                    title_base = self._work_title(row.get("title"))[0].split(": ", 1)[0]
+                    series = self._series_identity(row)
+                    if not series[0] or series[1] is None:
+                        return False
+                    for winner in kindle_isbn:
+                        winner_base = self._work_title(winner.get("title"))[0].split(
+                            ": ", 1
+                        )[0]
+                        if title_base != winner_base or series != self._series_identity(
+                            winner
+                        ):
+                            continue
+                        if not self._list(
+                            row.get("authors")
+                        ) or self._work_description_matches(
+                            dict(row, title=title_base), dict(winner, title=winner_base)
+                        ):
+                            return True
+                    return False
+
+                if complete:
+                    exact = [
+                        row
+                        for row in exact
+                        if row in complete
+                        or not (
+                            self._cover_asin(row) == asin
+                            and not self._canonical_isbn(row.get("isbn"))
+                            and any(
+                                self._same_edition(row, winner) for winner in complete
+                            )
+                        )
+                    ]
+                elif kindle_isbn:
+                    exact = [row for row in exact if not redundant_asin_row(row)]
                 for winner in exact:
                     # Require numbered series evidence before borrowing subjects
                     # across explicitly different ISBNs.
@@ -1177,8 +1277,14 @@ class MetadataEngineSource(Source):
     @classmethod
     def _author_words(cls, name):
         """Return comparable words without discarding author identity."""
+        folded = unicodedata.normalize(
+            "NFKD", cls._canonical_author_name(name).casefold()
+        )
         return tuple(
-            re.findall(r"[^\W\d_]+", cls._canonical_author_name(name).casefold())
+            re.findall(
+                r"[^\W\d_]+",
+                "".join(char for char in folded if not unicodedata.combining(char)),
+            )
         )
 
     @staticmethod
@@ -1792,6 +1898,8 @@ class MetadataEngineSource(Source):
             )
         base, separator, _ = query.partition(": ")
         decorated_kindle = bool(separator and re.fullmatch(r"B[A-Z0-9]{9}", asin))
+        if decorated_kindle:
+            deadline = started + min(timeout, 20)
         sorted_kindle = bool(
             re.fullmatch(r"B[A-Z0-9]{9}", asin)
             and self._restore_title_article(title) != title
@@ -1815,15 +1923,14 @@ class MetadataEngineSource(Source):
             and not abort.is_set()
         ):
             # Marketing subtitles may be absent from the catalog's search index.
-            deadline = started + min(timeout, 12)
-            ids = self._goodreads_suggestions(asin, min(remaining, 4))
+            ids = self._goodreads_suggestions(asin, min(remaining, 8))
         series, position = self._series_identity({"title": title})
         for goodreads_id in list(ids)[:3]:
             remaining = deadline - time.monotonic()
             if remaining <= 0 or abort.is_set():
                 break
             row = self._goodreads_book(
-                goodreads_id, min(remaining, 12 if sorted_kindle else 4)
+                goodreads_id, min(remaining, 8 if decorated_kindle else 4)
             )
             if not row:
                 continue
@@ -2599,6 +2706,7 @@ class MetadataEngineSource(Source):
                     signature = self._cover_signature(image)
                     illustrated = not self._mostly_white_cover(signature)
                     rank = (
+                        min(image.width(), image.height()) >= 100,
                         illustrated,
                         shape,
                         score > 1,
@@ -2626,11 +2734,11 @@ class MetadataEngineSource(Source):
                 covers = [item for item in executor.map(download, requests) if item]
 
         if covers:
-            preferred = max(item[0][:2] for item in covers)
+            preferred = max(item[0][:3] for item in covers)
             # Calibre sorts multi-cover results by area. Filter fallback pages
             # and less suitable shapes before the results leave this plugin.
-            covers = [item for item in covers if item[0][:2] == preferred]
-            covers.sort(key=lambda item: (item[0][3], item[0][4]), reverse=True)
+            covers = [item for item in covers if item[0][:3] == preferred]
+            covers.sort(key=lambda item: (item[0][4], item[0][5]), reverse=True)
             unique = []
             for cover in covers:
                 if not any(self._same_cover_art(cover[4], item[4]) for item in unique):
@@ -4666,6 +4774,10 @@ class MetadataEngineSource(Source):
                     people.append(cls._canonical_author_name(person))
                 elif len(cls._author_words(person)) > len(
                     cls._author_words(people[matching])
+                ) or (
+                    cls._author_words(person) == cls._author_words(people[matching])
+                    and len(re.findall(r"\b[A-Za-z]\.", person))
+                    > len(re.findall(r"\b[A-Za-z]\.", people[matching]))
                 ):
                     people[matching] = cls._canonical_author_name(person)
             if people:

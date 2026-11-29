@@ -58,6 +58,7 @@ def main() -> None:
     parser.add_argument("--engine-root", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--previous-zip", type=Path, required=True)
+    parser.add_argument("--feedback-zip", type=Path)
     args = parser.parse_args()
     if platform.node().split(".")[0] not in {"chatgpt-dev", "chatgpt-build-02"}:
         raise SystemExit("Use an existing authorized local test worker")
@@ -115,6 +116,11 @@ def main() -> None:
         "/work/repo/Calibre-Metadata-Engine.zip",
         "--previous-zip",
         "/work/previous.zip",
+        *(
+            ["--feedback-zip", "/work/repo/Calibre-Metadata-Feedback.zip"]
+            if args.feedback_zip
+            else []
+        ),
         "--engine-root",
         "/work/engine",
         "--report",

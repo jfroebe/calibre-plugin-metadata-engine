@@ -818,6 +818,87 @@ class InstalledPluginTests(unittest.TestCase):
                     [asin],
                 )
 
+    def test_decorated_kindle_fallback_with_unverified_initial_candidate(self):
+        """An incomplete catalog row must not suppress exact ASIN verification."""
+        title = "Branding Belle: A Reverse Harem Contemporary Standalone"
+        authors = ["Crystal North", "Kira Roman"]
+        asin = "B096HHSWWR"
+        self.plugin.prefs["plugin_ids"] = "goodreads"
+        partial = {
+            "source": "goodreads",
+            "title": title,
+            "authors": authors,
+            "description": "An unverified catalog result.",
+            "genres": ["Romance"],
+        }
+        for catalog_asin, initial_asin, accepted in (
+            (asin, None, True),
+            (asin, asin, True),
+            ("B000000001", asin, False),
+        ):
+            with self.subTest(catalog_asin=catalog_asin, initial_asin=initial_asin):
+                first = deepcopy(partial)
+                if initial_asin:
+                    first.update(
+                        source="asintojson", asin=initial_asin, description=None
+                    )
+                initial = {
+                    ("google_books", None): ([], None),
+                    ("goodreads", None): ([first], None),
+                }
+                state = {
+                    "Book:1": {
+                        "__typename": "Book",
+                        "legacyId": 58325014,
+                        "titleComplete": "Branding Belle",
+                        "primaryContributorEdge": {"node": {"__ref": "Author:1"}},
+                        "secondaryContributorEdges": [
+                            {"role": "Author", "node": {"__ref": "Author:2"}}
+                        ],
+                        "details": {"asin": catalog_asin},
+                        "description": "Belle travels to Miami for her dream tattoo.",
+                        "bookGenres": [{"genre": {"name": "Contemporary Romance"}}],
+                    },
+                    "Author:1": {"name": authors[0]},
+                    "Author:2": {"name": authors[1]},
+                }
+                data = json.dumps({"props": {"pageProps": {"apolloState": state}}})
+                with (
+                    patch.object(
+                        self.plugin, "_initial_provider_batch", return_value=initial
+                    ),
+                    patch.object(self.plugin, "_search", return_value=[]),
+                    patch.object(
+                        self.plugin,
+                        "_http_bytes",
+                        side_effect=[
+                            b"[]",
+                            b'[{"bookId": "58325014", "title": "Branding Belle"}]',
+                            f'<script id="__NEXT_DATA__">{data}</script>'.encode(),
+                        ],
+                    ) as fetch,
+                ):
+                    results = self.identify(
+                        title=title,
+                        authors=authors,
+                        identifiers={"mobi-asin": asin},
+                    )
+                matching = [
+                    result
+                    for result in results
+                    if result.get_identifiers().get("goodreads") == "58325014"
+                    and result.get_identifiers().get("asin") == asin
+                ]
+                self.assertEqual(len(matching), int(accepted), results)
+                if accepted:
+                    self.assertEqual(matching[0].authors, authors)
+                    self.assertIn("Contemporary Romance", matching[0].tags)
+                else:
+                    self.assertTrue(
+                        all("Contemporary Romance" not in row.tags for row in results)
+                    )
+                self.assertEqual(fetch.call_count, 3)
+
     def test_decorated_kindle_match_uses_structured_series_over_title_label(self):
         """Use the exact Kindle edition and prefer its structured series."""
         title = "Plug and Drain: An addictive Teacher-Student Steamy Dark Paranormal Romance"
@@ -1402,7 +1483,8 @@ class InstalledPluginTests(unittest.TestCase):
                         authors=[author],
                         identifiers={"mobi-asin": asin},
                     )
-                fetch.assert_called_once_with(url, 8)
+                self.assertEqual(fetch.call_args_list[0].args, (url, 8))
+                self.assertEqual(fetch.call_count, 1 if returned_asin == asin else 3)
                 self.assertEqual(result.get_identifiers()["asin"], asin)
                 if returned_asin == asin:
                     self.assertEqual(result.get_identifiers()["isbn"], isbn)
@@ -2491,6 +2573,23 @@ class InstalledPluginTests(unittest.TestCase):
             enriched["series"], [{"name": "Wicked Darlings", "position": 1.0}]
         )
 
+    def test_matching_author_initial_keeps_catalog_punctuation(self):
+        """A weaker spelling from a ranked source must not erase an initial dot."""
+        winner = {
+            "title": "A Court of Sugar and Spice",
+            "authors": ["Rebecca F Kenney"],
+            "isbn": "9798362685058",
+        }
+        donor = dict(winner, authors=["Rebecca F. Kenney"])
+        self.assertTrue(self.plugin._merge_metadata(winner, donor))
+        self.assertEqual(winner["authors"], ["Rebecca F. Kenney"])
+        self.assertTrue(
+            self.plugin._merge_metadata(
+                winner, dict(donor, authors=["Rebecca F Kenney"])
+            )
+        )
+        self.assertEqual(winner["authors"], ["Rebecca F. Kenney"])
+
     def test_source_shape_order_preserves_complete_final_metadata(self):
         """Keep split titles, blank series placeholders and donors order independent."""
         title = "Wicked Darlings 1: A Court of Sugar and Spice"
@@ -2548,6 +2647,7 @@ class InstalledPluginTests(unittest.TestCase):
                 final = self.plugin._dedupe(recovered)
                 self.assertEqual(len(final), 1)
                 book = self.plugin._to_metadata(final[0], 0)
+                self.assertEqual(book.authors, authors)
                 self.assertEqual(book.series, "Wicked Darlings")
                 self.assertEqual(book.series_index, 1.0)
                 self.assertIn("Fantasy", book.tags)
@@ -2684,12 +2784,17 @@ class InstalledPluginTests(unittest.TestCase):
         from calibre.ebooks.metadata.sources.identify import merge_identify_results
         from calibre.utils.logging import ThreadSafeLog
 
-        for source_tags, catalog_asin, expected_tags, requests in (
-            (["Fiction"], asin, ["Fiction", "Horror"], 2),
-            (["Fiction"], "B000000001", ["Fiction"], 2),
-            (["Fiction", "Horror"], asin, ["Fiction", "Horror"], 0),
+        for source_tags, catalog_asin, candidate_asin, expected_tags, requests in (
+            (["Fiction"], asin, asin, ["Fiction", "Horror"], 2),
+            (["Fiction"], asin, None, ["Fiction", "Horror"], 2),
+            (["Fiction"], "B000000001", asin, ["Fiction"], 2),
+            (["Fiction", "Horror"], asin, asin, ["Fiction", "Horror"], 0),
         ):
-            with self.subTest(tags=source_tags, catalog_asin=catalog_asin):
+            with self.subTest(
+                tags=source_tags,
+                catalog_asin=catalog_asin,
+                candidate_asin=candidate_asin,
+            ):
                 # The conflicting ASIN case has no independent genre in the subtitle.
                 lookup_title = title if catalog_asin == asin else "Blood Night: A Novel"
                 state["Book:1"]["details"]["asin"] = catalog_asin
@@ -2699,7 +2804,7 @@ class InstalledPluginTests(unittest.TestCase):
                     "source": "google_books",
                     "title": lookup_title,
                     "authors": [author],
-                    "asin": asin,
+                    "asin": candidate_asin,
                     "isbn": "9798991048200",
                     "genres": source_tags,
                     "description": html,
@@ -3312,6 +3417,58 @@ class InstalledPluginTests(unittest.TestCase):
         self.assertNotIn(
             "Narrator(s)", self.plugin._to_metadata(paperback, 0).comments or ""
         )
+
+    def test_identifier_followup_prunes_redundant_kindle_edition(self):
+        """A followed ISBN+ASIN record supersedes an ASIN-only duplicate."""
+        title = "Pumpkin Spice & Poltergeist: A cozy sapphic paranormal rom-com"
+        authors = ["Ali K. Mulford", "K. Elle Morrison"]
+        isbn, asin = "9781923184145", "B0D6R3GNS8"
+        rich = {
+            "source": "goodreads",
+            "source_id": "214500539",
+            "title": "Pumpkin Spice & Poltergeist (Maple Hollow, #1)",
+            "authors": authors,
+            "isbn": isbn,
+            "series": [{"name": "Maple Hollow", "position": 1}],
+            "extra": {"format": "Kindle Edition"},
+            "metadata_type": "audiobooks",
+            "description": "Jordyn meets a ghost in Maple Hollow.",
+            "genres": ["Romance", "Paranormal", "Witches"],
+        }
+        sparse = {
+            "source": "asintojson",
+            "source_id": "amazon.com:B0D6R3GNS8",
+            "title": title + " (Maple Hollow Book 1)",
+            "authors": [],
+            "asin": asin,
+            "series": [],
+        }
+        self.plugin.prefs["plugin_ids"] = "goodreads"
+        for edition_format, expected_count in (("Kindle Edition", 1), ("Paperback", 2)):
+            with self.subTest(edition_format=edition_format):
+                witness = deepcopy(rich)
+                witness["extra"]["format"] = edition_format
+                with (
+                    patch.object(
+                        self.plugin,
+                        "_initial_provider_batch",
+                        return_value={("goodreads", None): ([deepcopy(witness)], None)},
+                    ),
+                    patch.object(
+                        self.plugin,
+                        "_expand_identifiers",
+                        return_value=[deepcopy(witness), deepcopy(sparse)],
+                    ),
+                    patch.object(self.plugin, "_search", return_value=[]),
+                ):
+                    results = self.identify(
+                        title=title + " (Maple Hollow Book 1)",
+                        authors=authors,
+                        identifiers={"isbn": isbn, "mobi-asin": asin},
+                    )
+                self.assertEqual(len(results), expected_count, results)
+                self.assertEqual(results[0].get_identifiers()["isbn"], isbn)
+                self.assertEqual(results[0].get_identifiers()["asin"], asin)
 
     def test_description_fill_does_not_cross_edition_or_overwrite_existing(self):
         """Fill only identical keys and leave caller-owned provider rows intact."""
@@ -4634,6 +4791,73 @@ class InstalledPluginTests(unittest.TestCase):
                             get_best_cover=True,
                         )
                     self.assertEqual(queue.get_nowait()[1], images[kindle_url])
+
+    def test_spice_box_cover_prefers_verified_artwork_over_tiny_isbn_image(self):
+        """An accented catalog credit and a 98px ISBN cover must not hide the edition."""
+        title = "Spice Box: Sixteen Steamy Stories"
+        authors = ["Raine Miller", "Sarah Makela", "K.M. Scott", "Gabrielle Bisset"]
+        isbn = "9781311437068"
+        asin = "B00J3CEULQ"
+        goodreads_url = "https://example.test/spice-goodreads.jpg"
+        isbnlab_url = "https://example.test/spice-isbnlab.jpg"
+        kindle_url = f"https://ec2.images-amazon.com/images/P/{asin}.01.MAIN._SCRM_.jpg"
+        goodreads = {
+            "source": "goodreads",
+            "source_id": "22027809",
+            "title": title,
+            "authors": ["Raine Miller", "Sarah Mäkelä", "K.M. Scott"],
+            "isbn": isbn,
+            "cover_url": goodreads_url,
+        }
+        isbnlab = {
+            "source": "isbnlab",
+            "title": title,
+            "authors": authors,
+            "isbn": isbn,
+            "cover_url": isbnlab_url,
+        }
+        images = {
+            goodreads_url: png(300, 450),
+            isbnlab_url: png(98, 147),
+            kindle_url: png(1500, 705),
+        }
+        self.assertEqual(
+            self.plugin._author_words("Sarah Mäkelä"),
+            self.plugin._author_words("Sarah Makela"),
+        )
+        self.assertTrue(
+            self.plugin._identity_consistent(
+                {"title": title, "authors": authors, "isbn": isbn}, goodreads
+            )
+        )
+        self.plugin._cover_urls.clear()
+        self.plugin.prefs["plugin_ids"] = "goodreads,isbnlab"
+
+        def search(provider, query, *args, **kwargs):
+            if provider == "goodreads":
+                return [dict(goodreads)]
+            if provider == "isbnlab":
+                return [dict(isbnlab)]
+            return []
+
+        queue = Queue()
+        with (
+            patch.object(self.plugin, "_search", side_effect=search),
+            patch.object(
+                self.plugin, "_http_bytes", side_effect=lambda url, _: images[url]
+            ),
+        ):
+            self.plugin.download_cover(
+                self.log,
+                queue,
+                Event(),
+                title=title,
+                authors=authors,
+                identifiers={"isbn": isbn, "asin": asin, "goodreads": "22027809"},
+                get_best_cover=True,
+            )
+        self.assertEqual(queue.qsize(), 1)
+        self.assertEqual(queue.get_nowait()[1], images[goodreads_url])
 
     def test_sparse_goodreads_search_recovers_cover_by_verified_id(self):
         """A sparse title search must recover its matching Goodreads cover."""

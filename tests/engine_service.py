@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -72,6 +73,9 @@ async def run(engine_root: Path, work: Path, port: int, pg_dsn: str = "") -> Non
         },
         "evidence": {"enabled": True},
     }
+    feedback_token = os.environ.get("CALIBRE_TEST_FEEDBACK_TOKEN")
+    if feedback_token:
+        cfg["feedback"] = {"enabled": True, "ingest_token": feedback_token}
     if pg_dsn:
         import psycopg
         from psycopg import sql
