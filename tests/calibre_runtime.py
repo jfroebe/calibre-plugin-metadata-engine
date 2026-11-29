@@ -4792,6 +4792,73 @@ class InstalledPluginTests(unittest.TestCase):
                         )
                     self.assertEqual(queue.get_nowait()[1], images[kindle_url])
 
+    def test_spice_box_cover_prefers_verified_artwork_over_tiny_isbn_image(self):
+        """An accented catalog credit and a 98px ISBN cover must not hide the edition."""
+        title = "Spice Box: Sixteen Steamy Stories"
+        authors = ["Raine Miller", "Sarah Makela", "K.M. Scott", "Gabrielle Bisset"]
+        isbn = "9781311437068"
+        asin = "B00J3CEULQ"
+        goodreads_url = "https://example.test/spice-goodreads.jpg"
+        isbnlab_url = "https://example.test/spice-isbnlab.jpg"
+        kindle_url = f"https://ec2.images-amazon.com/images/P/{asin}.01.MAIN._SCRM_.jpg"
+        goodreads = {
+            "source": "goodreads",
+            "source_id": "22027809",
+            "title": title,
+            "authors": ["Raine Miller", "Sarah Mäkelä", "K.M. Scott"],
+            "isbn": isbn,
+            "cover_url": goodreads_url,
+        }
+        isbnlab = {
+            "source": "isbnlab",
+            "title": title,
+            "authors": authors,
+            "isbn": isbn,
+            "cover_url": isbnlab_url,
+        }
+        images = {
+            goodreads_url: png(300, 450),
+            isbnlab_url: png(98, 147),
+            kindle_url: png(1500, 705),
+        }
+        self.assertEqual(
+            self.plugin._author_words("Sarah Mäkelä"),
+            self.plugin._author_words("Sarah Makela"),
+        )
+        self.assertTrue(
+            self.plugin._identity_consistent(
+                {"title": title, "authors": authors, "isbn": isbn}, goodreads
+            )
+        )
+        self.plugin._cover_urls.clear()
+        self.plugin.prefs["plugin_ids"] = "goodreads,isbnlab"
+
+        def search(provider, query, *args, **kwargs):
+            if provider == "goodreads":
+                return [dict(goodreads)]
+            if provider == "isbnlab":
+                return [dict(isbnlab)]
+            return []
+
+        queue = Queue()
+        with (
+            patch.object(self.plugin, "_search", side_effect=search),
+            patch.object(
+                self.plugin, "_http_bytes", side_effect=lambda url, _: images[url]
+            ),
+        ):
+            self.plugin.download_cover(
+                self.log,
+                queue,
+                Event(),
+                title=title,
+                authors=authors,
+                identifiers={"isbn": isbn, "asin": asin, "goodreads": "22027809"},
+                get_best_cover=True,
+            )
+        self.assertEqual(queue.qsize(), 1)
+        self.assertEqual(queue.get_nowait()[1], images[goodreads_url])
+
     def test_sparse_goodreads_search_recovers_cover_by_verified_id(self):
         """A sparse title search must recover its matching Goodreads cover."""
         sparse = {

@@ -1277,8 +1277,14 @@ class MetadataEngineSource(Source):
     @classmethod
     def _author_words(cls, name):
         """Return comparable words without discarding author identity."""
+        folded = unicodedata.normalize(
+            "NFKD", cls._canonical_author_name(name).casefold()
+        )
         return tuple(
-            re.findall(r"[^\W\d_]+", cls._canonical_author_name(name).casefold())
+            re.findall(
+                r"[^\W\d_]+",
+                "".join(char for char in folded if not unicodedata.combining(char)),
+            )
         )
 
     @staticmethod
@@ -2700,6 +2706,7 @@ class MetadataEngineSource(Source):
                     signature = self._cover_signature(image)
                     illustrated = not self._mostly_white_cover(signature)
                     rank = (
+                        min(image.width(), image.height()) >= 100,
                         illustrated,
                         shape,
                         score > 1,
@@ -2727,11 +2734,11 @@ class MetadataEngineSource(Source):
                 covers = [item for item in executor.map(download, requests) if item]
 
         if covers:
-            preferred = max(item[0][:2] for item in covers)
+            preferred = max(item[0][:3] for item in covers)
             # Calibre sorts multi-cover results by area. Filter fallback pages
             # and less suitable shapes before the results leave this plugin.
-            covers = [item for item in covers if item[0][:2] == preferred]
-            covers.sort(key=lambda item: (item[0][3], item[0][4]), reverse=True)
+            covers = [item for item in covers if item[0][:3] == preferred]
+            covers.sort(key=lambda item: (item[0][4], item[0][5]), reverse=True)
             unique = []
             for cover in covers:
                 if not any(self._same_cover_art(cover[4], item[4]) for item in unique):

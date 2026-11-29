@@ -189,3 +189,11 @@ four declared members.
 The current regression covers `Wicked Darlings 1: A Court of Sugar and Spice`
 alongside `Spice Travels` and `Smoke & Spice`. These are test cases, not
 production title-specific exceptions.
+
+For `Spice Box: Sixteen Steamy Stories`, compare the exact Goodreads edition
+(`22027809`, ISBN `9781311437068`) with the ISBNLab image and the Kindle ASIN.
+The catalog spells one contributor `Sarah Mäkelä`; the Calibre request uses
+`Sarah Makela`. Match these names for identity without changing the displayed
+credit. ISBNLab currently supplies a 98×147 image, which cannot outrank a
+decodable cover at least 100 pixels wide and high. Keep the strict live cover
+comparison against the Goodreads 300×450 artwork.
