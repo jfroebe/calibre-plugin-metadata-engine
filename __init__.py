@@ -535,6 +535,55 @@ class MetadataEngineSource(Source):
                     if isbn and asin
                     else []
                 )
+
+                def kindle_format(row):
+                    extra = row.get("extra")
+                    return isinstance(extra, dict) and bool(
+                        re.search(
+                            r"\b(?:kindle|e-?book)\b",
+                            str(extra.get("format") or ""),
+                            re.IGNORECASE,
+                        )
+                    )
+
+                kindle_isbn = (
+                    [
+                        row
+                        for row in exact
+                        if isbn == self._canonical_isbn(row.get("isbn"))
+                        and kindle_format(row)
+                    ]
+                    if isbn and asin
+                    else []
+                )
+
+                def redundant_asin_row(row):
+                    if (
+                        row.get("source") != "asintojson"
+                        or self._cover_asin(row) != asin
+                        or self._canonical_isbn(row.get("isbn"))
+                    ):
+                        return False
+                    title_base = self._work_title(row.get("title"))[0].split(": ", 1)[0]
+                    series = self._series_identity(row)
+                    if not series[0] or series[1] is None:
+                        return False
+                    for winner in kindle_isbn:
+                        winner_base = self._work_title(winner.get("title"))[0].split(
+                            ": ", 1
+                        )[0]
+                        if title_base != winner_base or series != self._series_identity(
+                            winner
+                        ):
+                            continue
+                        if not self._list(
+                            row.get("authors")
+                        ) or self._work_description_matches(
+                            dict(row, title=title_base), dict(winner, title=winner_base)
+                        ):
+                            return True
+                    return False
+
                 if complete:
                     exact = [
                         row
@@ -548,6 +597,8 @@ class MetadataEngineSource(Source):
                             )
                         )
                     ]
+                elif kindle_isbn:
+                    exact = [row for row in exact if not redundant_asin_row(row)]
                 for winner in exact:
                     # Require numbered series evidence before borrowing subjects
                     # across explicitly different ISBNs.

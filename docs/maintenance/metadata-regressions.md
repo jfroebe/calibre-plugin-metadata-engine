@@ -105,7 +105,9 @@ For `Blood Night`, preserve a matching canonical ISBN and synopsis from Google
 Books. An ASIN-only Goodreads fallback must not displace that edition evidence.
 For `Pumpkin Spice & Poltergeist`, an ISBN-backed Goodreads follow-up and an
 ASIN-backed provider row describe one Kindle edition even when their displayed
-subtitles differ. Keep one result with the corroborated ISBN and subjects.
+subtitles differ. The Goodreads record has both authors and an explicit Kindle
+format; the ASIN row can be authorless. Keep one result with the corroborated
+ISBN and subjects, while preserving both candidates for a print-format record.
 
 Keep an identifier-free lookup for the original Bedded by the Headmaster.
 Exercise a catalog status prefix on the title, and verify that the original

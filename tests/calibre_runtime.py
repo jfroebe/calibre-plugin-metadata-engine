@@ -3426,44 +3426,49 @@ class InstalledPluginTests(unittest.TestCase):
         rich = {
             "source": "goodreads",
             "source_id": "214500539",
-            "title": "Pumpkin Spice & Poltergeist",
+            "title": "Pumpkin Spice & Poltergeist (Maple Hollow, #1)",
             "authors": authors,
             "isbn": isbn,
-            "asin": asin,
             "series": [{"name": "Maple Hollow", "position": 1}],
+            "extra": {"format": "Kindle Edition"},
+            "metadata_type": "audiobooks",
             "description": "Jordyn meets a ghost in Maple Hollow.",
             "genres": ["Romance", "Paranormal", "Witches"],
         }
         sparse = {
             "source": "asintojson",
             "source_id": "amazon.com:B0D6R3GNS8",
-            "title": title,
-            "authors": authors,
+            "title": title + " (Maple Hollow Book 1)",
+            "authors": [],
             "asin": asin,
-            "series": [{"name": "Maple Hollow", "position": 1}],
+            "series": [],
         }
         self.plugin.prefs["plugin_ids"] = "goodreads"
-        with (
-            patch.object(
-                self.plugin,
-                "_initial_provider_batch",
-                return_value={("goodreads", None): ([deepcopy(rich)], None)},
-            ),
-            patch.object(
-                self.plugin,
-                "_expand_identifiers",
-                return_value=[deepcopy(rich), deepcopy(sparse)],
-            ),
-            patch.object(self.plugin, "_search", return_value=[]),
-        ):
-            results = self.identify(
-                title=title + " (Maple Hollow Book 1)",
-                authors=authors,
-                identifiers={"isbn": isbn, "mobi-asin": asin},
-            )
-        self.assertEqual(len(results), 1, results)
-        self.assertEqual(results[0].get_identifiers()["isbn"], isbn)
-        self.assertEqual(results[0].get_identifiers()["asin"], asin)
+        for edition_format, expected_count in (("Kindle Edition", 1), ("Paperback", 2)):
+            with self.subTest(edition_format=edition_format):
+                witness = deepcopy(rich)
+                witness["extra"]["format"] = edition_format
+                with (
+                    patch.object(
+                        self.plugin,
+                        "_initial_provider_batch",
+                        return_value={("goodreads", None): ([deepcopy(witness)], None)},
+                    ),
+                    patch.object(
+                        self.plugin,
+                        "_expand_identifiers",
+                        return_value=[deepcopy(witness), deepcopy(sparse)],
+                    ),
+                    patch.object(self.plugin, "_search", return_value=[]),
+                ):
+                    results = self.identify(
+                        title=title + " (Maple Hollow Book 1)",
+                        authors=authors,
+                        identifiers={"isbn": isbn, "mobi-asin": asin},
+                    )
+                self.assertEqual(len(results), expected_count, results)
+                self.assertEqual(results[0].get_identifiers()["isbn"], isbn)
+                self.assertEqual(results[0].get_identifiers()["asin"], asin)
 
     def test_description_fill_does_not_cross_edition_or_overwrite_existing(self):
         """Fill only identical keys and leave caller-owned provider rows intact."""
